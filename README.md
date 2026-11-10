@@ -355,12 +355,7 @@ To maintain absolute technical transparency, the capabilities of this release ar
 
 ---
 
-## 11. Roadmap & Future Enhancements
 
-- [ ] **Fieldbus Industrial Protocols:** Integrate native **OPC UA** and **Modbus TCP** gateway adapters for direct PLC/SCADA integration.
-- [ ] **Remaining Useful Life (RUL):** Implement Weibull survival analysis and LSTM-based degradation trajectory modeling.
-- [ ] **Edge TinyML:** Quantize the Isolation Forest model into C++ arrays via TensorFlow Lite for Microcontrollers (TFLM) to execute anomaly detection directly on the ESP32 core.
-- [ ] **Mutual TLS (mTLS):** Hardware-backed cryptoprocessor authentication (e.g. ATECC608A) for cryptographically signed device commands.
 
 ---
 
