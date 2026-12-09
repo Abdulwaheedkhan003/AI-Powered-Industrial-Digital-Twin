@@ -19,6 +19,8 @@
 </div>
 
 ---
+                                                       HARDWARE PROTOTYPE
+<img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/f8b3b9b0-3e88-4a5c-9f2c-b225d67e5ef3" />
 
 ## 1. Executive Summary
 
