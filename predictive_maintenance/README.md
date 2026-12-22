@@ -8,7 +8,7 @@ produces session reports. No cloud, database server, GPU or paid service.
 ## What this is, and is not
 
 **Software: complete and tested.** Every feature listed below is implemented
-and covered by 128 automated tests.
+and covered by 129 automated tests.
 
 **Validation on hardware: not done.** The software was developed without access
 to the rig. Nothing has been run against a real ESP32, no sensor is
@@ -138,7 +138,7 @@ src/processing             validation, statistics, trends, vibration features, F
 src/detection              thresholds, statistical detector, Isolation Forest, drift, evaluation
 src/monitoring             alert logic + history, detector engine, sessions, sensor status, notes
 src/reporting              HTML summary report
-tests                      128 automated tests (synthetic inputs only)
+tests                      129 automated tests (synthetic inputs only)
 data/raw, data/demo        recordings (real / synthetic), created on first use
 data/state                 settings, alert history, notes, session notes
 models                     trained models with a JSON record each

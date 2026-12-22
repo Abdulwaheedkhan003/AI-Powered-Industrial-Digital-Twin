@@ -166,6 +166,24 @@ def test_disabled_and_unavailable_sensors_do_not_break_detection():
     assert not (result["alerts"]["alert_type"] == "threshold").any()
 
 
+def test_readings_sharing_a_timestamp_report_the_reading_that_raised_the_alert():
+    df, _ = demo("stable_baseline", 60)
+    df["timestamp"] = pd.to_datetime(df["timestamp"].iloc[0]) + pd.to_timedelta(df.index // 2, unit="s")
+    df["temperature_c"], df["current_a"] = 30.0, 0.3
+    df.loc[10:14, "temperature_c"] = [50.0, 51.0, 52.0, 53.0, 54.0]   # raised by row 12
+    df.loc[11:14, "current_a"] = [1.1, 1.2, 1.3, 1.4]                 # raised by row 13, same time
+    settings = default_settings()
+    settings["statistical"]["enabled"] = False
+    settings["thresholds"]["temperature_c"].update(enabled=True, warning=40.0)
+    settings["thresholds"]["current_a"].update(enabled=True, warning=1.0)
+    settings["combined_rules"] = [
+        {"name": "both", "signals": ["temperature_c", "current_a"], "min_active": 2}]
+    result = run_detectors(df, None, settings)
+    value = result["alerts"].set_index("signal")["value"]
+    assert value["temperature_c"] == 52.0 and value["current_a"] == 1.3
+    assert result["events"]["combined"]["both"][0]["involved"] == ["temperature_c", "current_a"]
+
+
 def test_environment_alerts_are_marked_as_not_motor_evidence():
     df, accel = demo("gas_increase", 900)
     settings = default_settings()

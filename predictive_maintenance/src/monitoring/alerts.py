@@ -31,12 +31,18 @@ RESOLUTIONS = ["open", "investigating", "resolved", "false alarm"]
 
 def persistence_events(levels, raise_after=3, clear_after=5, repeat_count=0,
                        repeat_window_s=60):
-    """Turn a series of levels (0/1/2/NaN) into a list of alert events."""
+    """Turn a series of levels (0/1/2/NaN) into a list of alert events.
+
+    raised_pos is the position in `levels` of the reading that raised the alert.
+    Use it to look that reading up: live readings can share a timestamp.
+    """
     events, active = [], None
     run_bad = run_critical = run_ok = 0
     first_bad = None
     recent = deque()
-    for ts, level in levels.dropna().items():
+    for pos, (ts, level) in enumerate(levels.items()):
+        if pd.isna(level):
+            continue
         if level >= 1:
             run_ok = 0
             run_bad += 1
@@ -54,7 +60,8 @@ def persistence_events(levels, raise_after=3, clear_after=5, repeat_count=0,
                     active = {"first_exceeded": recent[0], "trigger": "repeated",
                               "count": len(recent)}
                 if active:
-                    active.update(raised_at=ts, cleared_at=None, severity="warning")
+                    active.update(raised_at=ts, raised_pos=pos, cleared_at=None,
+                                  severity="warning")
             if active and run_critical >= raise_after:
                 active["severity"] = "critical"
         else:
@@ -88,11 +95,12 @@ def combined_events(rule, events_by_signal, timeline):
     on = masks.sum(axis=1) >= rule["min_active"]
     events = []
     run_id = (on != on.shift()).cumsum()
-    for _, run in on.groupby(run_id):
+    for n, run in on.groupby(run_id):
         if not run.iloc[0]:
             continue
         after = on.index[on.index > run.index[-1]]
-        involved = [s for s in available if masks.loc[run.index[0], s]]
+        first = masks[run_id == n].iloc[0]      # by position: timestamps can repeat
+        involved = [s for s in available if first[s]]
         events.append({"first_exceeded": run.index[0], "raised_at": run.index[0],
                        "cleared_at": after[0] if len(after) else None,
                        "severity": "warning", "trigger": "combined",

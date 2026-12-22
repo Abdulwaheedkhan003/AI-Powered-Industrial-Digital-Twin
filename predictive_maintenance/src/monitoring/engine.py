@@ -62,9 +62,6 @@ def run_detectors(df, accel, settings, model=None, stat_baselines=None):
     alerts, notes = [], []
     events = {"threshold": {}, "statistical": {}, "ai_model": {}, "combined": {}}
 
-    def value_at(series, ts):
-        return float(series.loc[ts]) if ts in series.index else float("nan")
-
     # ---- 1. configured thresholds ------------------------------------------
     for name, rule in settings["thresholds"].items():
         if not rule["enabled"]:
@@ -82,7 +79,7 @@ def run_detectors(df, accel, settings, model=None, stat_baselines=None):
             text = (f"{info['label']} was {side} the configured {e['severity']} threshold "
                     f"({rule[e['severity']]:g} {info['unit']}) {how}." + _suffix(name))
             alerts.append(make_alert(session_id, source, "threshold", name, e,
-                                     value_at(signals[name], e["raised_at"]), text))
+                                     float(signals[name].iloc[e["raised_pos"]]), text))
 
     # ---- 2. statistical baseline -------------------------------------------
     stat = settings["statistical"]
@@ -107,7 +104,7 @@ def run_detectors(df, accel, settings, model=None, stat_baselines=None):
                         f"{baseline_kind}) for {e['count']} consecutive valid readings."
                         + _suffix(name))
                 alerts.append(make_alert(session_id, source, "statistical", name, e,
-                                         value_at(series, e["raised_at"]), text))
+                                         float(series.iloc[e["raised_pos"]]), text))
 
     # ---- 3. AI model --------------------------------------------------------
     window_s = model[1]["config"]["window_s"] if model else 60
@@ -126,14 +123,13 @@ def run_detectors(df, accel, settings, model=None, stat_baselines=None):
             found = persistence_events(levels, settings["ai"]["raise_after"],
                                        settings["ai"]["clear_after"])
             events["ai_model"]["anomaly_score"] = found
-            by_time = scores.set_index("window_start")["anomaly_score"]
             for e in found:
                 text = (f"The AI anomaly score exceeded the model's decision threshold "
                         f"({meta['threshold']:.3f}) in {e['count']} consecutive {window_s}-second "
                         f"windows (model {meta['model_version']}). The feature combination is "
                         "unusual compared with the training data; the model does not identify a cause.")
                 alerts.append(make_alert(session_id, source, "ai_model", "anomaly_score", e,
-                                         value_at(by_time, e["raised_at"]), text))
+                                         float(scores["anomaly_score"].iloc[e["raised_pos"]]), text))
         except ModelError as err:
             ai_message = str(err)
 
