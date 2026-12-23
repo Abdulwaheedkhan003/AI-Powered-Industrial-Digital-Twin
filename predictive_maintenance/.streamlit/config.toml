@@ -1,0 +1,7 @@
+# Keeps the dashboard and its data on this computer.
+[server]
+address = "localhost"      # not reachable from other computers on the network
+showEmailPrompt = false    # otherwise the first start waits for an email address
+
+[browser]
+gatherUsageStats = false   # send no usage statistics to Streamlit
