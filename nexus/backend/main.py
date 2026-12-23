@@ -12,6 +12,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +25,7 @@ from agents import DeviceAgents                         # noqa: E402
 from device import available_ports                      # noqa: E402
 from engine import WORK_ORDER_FLOW, Engine, EngineError  # noqa: E402
 from machines import MachineAgents                     # noqa: E402
+from reconstruction import Projects, router as reconstruction_routes   # noqa: E402
 from security import AuthError, Security                # noqa: E402
 from settings import PM_DIR, ROOT, ensure_env_file, load_settings   # noqa: E402
 from simulation import SCENARIOS                        # noqa: E402
@@ -130,6 +132,7 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
     agents = DeviceAgents(engine)
     machine_agents = MachineAgents(agents)
     security = Security(settings)
+    projects = Projects(settings.data_dir)
     clients = set()
 
     async def loop():
@@ -152,10 +155,12 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         yield
         if task:
             task.cancel()
+        projects.stop()
         engine.link.disconnect()
 
     app = FastAPI(title="NEXUS Industrial Intelligence", lifespan=lifespan)
     app.state.engine, app.state.store, app.state.agents, app.state.machine_agents = engine, store, agents, machine_agents
+    app.state.projects = projects
 
     @app.middleware("http")
     async def remember_client(request, call_next):
@@ -196,6 +201,17 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
     def may_spend(authorization):
         """Answers of a language model cost money: on an open deployment only people who signed in get them."""
         return CLIENT.get() in LOOPBACK or security.identify(authorization)["role"] != "viewer"
+
+    def private(request, authorization, role="viewer"):
+        """Footage of a real machine can be confidential: only this computer or people who signed in, also on an
+        open deployment, and no other web page that happens to be open in the same browser."""
+        host, origin = request.url.hostname, request.headers.get("origin")
+        if (CLIENT.get() in LOOPBACK and host not in LOOPBACK) or (origin and urlsplit(origin).hostname not in LOOPBACK | {host}):
+            raise AuthError(403, "This page may not use the reconstruction data.")
+        if not may_spend(authorization):
+            raise AuthError(403, "Reconstruction is only available on the computer that runs NEXUS, or after signing in.")
+        if role != "viewer":
+            who(authorization, role)
 
     # ---- auth -----------------------------------------------------------------
     @app.post("/api/auth/login")
@@ -433,6 +449,9 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         """One question to the agent of one machine, about the whole machine or one part. Changes nothing."""
         who(authorization, "operator")
         return machine_agents.ask(asset_id, body.question, [t.model_dump() for t in body.history], body.part, paid=may_spend(authorization))
+
+    # ---- reconstruction from video ----------------------------------------------
+    app.include_router(reconstruction_routes(projects, private))
 
     # ---- analysis (predictive_maintenance bridge) --------------------------
     @app.get("/api/analysis/sessions")

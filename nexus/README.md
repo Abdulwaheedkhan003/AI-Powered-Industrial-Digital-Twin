@@ -88,13 +88,14 @@ To add a device: an entry in `backend/devices.json`, `backend/knowledge/<id>.md`
 
 | | State |
 |---|---|
-| Backend, simulation engine, diagnosis, maintenance, security rules | Implemented; 93 automated tests pass |
+| Backend, simulation engine, diagnosis, maintenance, security rules | Implemented; 108 automated tests pass |
 | Device and machine agents | Implemented; tested with a scripted model. Gemini also answered two real questions. **Never run against the real Claude API**; answer quality not measured. Document search measured on 80 everyday questions: a right section is among the first three for 52 of the 64 it was tuned on and for 15 of the 16 kept aside (16 after a fix for the one that missed) |
-| Web application (landing page + 12 app pages, 3D factory, 3D devices) | Implemented; builds; every page opened in a browser |
+| Web application (landing page + 13 app pages, 3D factory, 3D devices) | Implemented; builds; every page opened in a browser |
 | Physical ESP32 link (telemetry in, commands out) | Implemented; tested with text lines and a fake port. **Never run against a real ESP32** |
 | `firmware/nexus_motor_node` (commands, buzzer, RPM) | Compiles for an ESP32 Dev Module (Arduino core 4.0.0), with all options off and all on. **Not flashed, never run on a board** |
 | Simulated machines (fan, pump, compressor, gearbox, motor) | Invented data, labelled SIMULATED everywhere |
 | Replay asset | Plays a recording; with no real recording yet it plays a synthetic one and says so |
+| 3D reconstruction from video (see [RECONSTRUCTION.md](RECONSTRUCTION.md)) | Sparse point cloud implemented; tested with generated footage and 11 real photos of a building. **Never run on footage of a real machine**; no mesh, no splats, no component marking, no link to sensors yet |
 | 3D models | Conceptual shapes, not manufacturer geometry |
 | Diagnosis | Transparent rules. Not a trained or validated model |
 | OPC UA, Modbus, PLC/SCADA, MQTT, CMMS, multi-site | Not implemented (roadmap) |
@@ -124,7 +125,7 @@ and random passwords for the two accounts, `admin` and `operator`. Open that
 file to read them. Viewing needs no account.
 
 Requirements: Python 3.13 with `fastapi`, `uvicorn`, `pyserial`, `pandas`,
-`numpy`, `scikit-learn`, and `anthropic` or `google-genai` if an API key is set (see `backend/requirements.txt`), and the sibling
+`numpy`, `scikit-learn`, `opencv-python`, `pycolmap`, and `anthropic` or `google-genai` if an API key is set (see `backend/requirements.txt`), and the sibling
 `predictive_maintenance` folder, whose telemetry parser and sensor limits are
 reused. Node.js is needed to build the web app:
 
@@ -277,7 +278,11 @@ backend/
   machines.json    clickable parts of each machine type
   devices.json     device catalogue: pins, specifications, parts
   knowledge/       one document per device; components/ has one per machine component; with sources
-  tests/           93 tests
+  reconstruction.py  projects, uploads and jobs of the 3D reconstruction
+  recon_worker.py  runs one reconstruction step in its own process
+  footage.py       frames from a video and their quality checks
+  sparse.py        camera positions and points with COLMAP
+  tests/           108 tests
 frontend/src/
   lib/store.ts     live state mirror and API client
   three/           factory scene, machine renderer, part lists

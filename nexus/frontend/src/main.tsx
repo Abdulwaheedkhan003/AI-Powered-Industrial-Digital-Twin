@@ -10,6 +10,7 @@ import { Analytics, Events, Health, Settings } from './pages/Operations'
 import { Assets, Monitoring } from './pages/Plant'
 import { Diagnostics, Maintenance, Simulator } from './pages/Reliability'
 import Analysis from './pages/Analysis'
+import Reconstruct from './pages/Reconstruct'
 import './styles.css'
 import './command.css'
 
@@ -35,6 +36,7 @@ function App() {
           <Route index element={<Navigate to="command" replace />} />
           <Route path="command" element={<Command />} />
           <Route path="devices" element={<Devices />} />
+          <Route path="reconstruct" element={<Reconstruct />} />
           <Route path="overview" element={<ToCommand />} />
           <Route path="twin" element={<ToCommand />} />
           <Route path="assets" element={<Assets />} />

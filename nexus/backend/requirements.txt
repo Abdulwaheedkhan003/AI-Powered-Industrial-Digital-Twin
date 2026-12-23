@@ -6,6 +6,10 @@ pandas>=2.2.0
 numpy>=2.0.0
 scikit-learn>=1.5.0
 joblib>=1.4.0
+opencv-python>=4.10; platform_system != "Linux"
+opencv-python-headless>=4.10; platform_system == "Linux"
+# COLMAP for the 3D Reconstruction page. Skipped where no ready-made package exists; the rest of NEXUS runs without it.
+pycolmap>=4.0; python_version < "3.15" and (platform_system == "Windows" and platform_machine == "AMD64" or platform_system == "Linux" and platform_machine == "x86_64" or platform_system == "Darwin" and platform_machine == "arm64")
 anthropic>=2.0
 google-genai>=3.12
 httpx>=0.27.0

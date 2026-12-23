@@ -2,7 +2,7 @@
 rem Starts NEXUS and opens http://localhost:8000. Close this window to stop it.
 rem The first start installs the Python libraries and builds the web app if they are missing.
 cd /d "%~dp0backend"
-python -c "import fastapi, uvicorn, serial, pandas, sklearn, anthropic, google.genai" 2>nul || python -m pip install -r requirements.txt || goto failed
+python -c "import fastapi, uvicorn, serial, pandas, sklearn, anthropic, google.genai, cv2, pycolmap" 2>nul || python -m pip install -r requirements.txt || goto failed
 if not exist "..\frontend\dist\index.html" (
   pushd "..\frontend"
   call npm install && call npm run build

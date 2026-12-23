@@ -65,6 +65,7 @@ flowchart LR
 |---|---|
 | Web app | React 19, TypeScript, Three.js, React Three Fiber, Vite |
 | Backend | Python, FastAPI, WebSocket, SQLite |
+| 3D reconstruction | COLMAP (pycolmap), OpenCV |
 | Analytics workbench | Streamlit, pandas, NumPy, scikit-learn |
 | Sensor node | ESP32, Arduino C++ |
 
@@ -228,6 +229,7 @@ Try this first:
 |---|---|
 | Command Centre | See the whole plant and open a fault |
 | Devices | Explore the electronic devices and ask their agents |
+| 3D Reconstruction | Turn a video or photos of a real machine into a 3D point cloud |
 | Assets | Browse all machines |
 | Live Monitoring | See charts of the signals and export them as CSV |
 | AI Diagnostics | Run and review diagnoses |
@@ -266,7 +268,7 @@ Run the tests from the project folder:
 
 ```bash
 cd nexus/backend
-python -m pytest -q          # 93 tests
+python -m pytest -q          # 108 tests, about 2 minutes
 
 cd ../../predictive_maintenance
 python -m pytest -q          # 129 tests, 1 to 2 minutes
@@ -299,6 +301,8 @@ nexus/                        main application
     device.py                 ESP32 link
     agents.py, machines.py    device agents and machine agents
     gemini.py                 connection to Gemini
+    reconstruction.py         projects and jobs of the 3D reconstruction
+    footage.py, sparse.py     frames from a video, 3D points from frames
     knowledge/                documents the agents use
     assets.json               list of machines
     tests/
@@ -316,7 +320,7 @@ predictive_maintenance/       analytics workbench
   tests/
 ```
 
-More detail: [NEXUS](nexus/README.md) and [analytics workbench](predictive_maintenance/README.md).
+More detail: [NEXUS](nexus/README.md), [3D reconstruction](nexus/RECONSTRUCTION.md) and [analytics workbench](predictive_maintenance/README.md).
 
 ## Troubleshooting
 
@@ -343,6 +347,7 @@ More detail: [NEXUS](nexus/README.md) and [analytics workbench](predictive_maint
 - No sensor is calibrated, and nothing has been measured on a real machine.
 - The system does not predict when a machine will fail.
 - A marked part is a suspicion. Confirm it by inspection.
+- 3D reconstruction gives a sparse point cloud, not a solid model. It is not connected to sensors, and it has not been tried on a real machine yet.
 - NEXUS is not a safety system. Do not rely on it to protect people or equipment.
 
 Next: connect and calibrate the hardware, measure detection with safe, deliberate faults, and then add encryption, user accounts and an industrial protocol such as OPC UA or Modbus.
