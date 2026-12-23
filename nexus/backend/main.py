@@ -448,7 +448,8 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         return analysis.api_demo_scenarios()
 
     @app.post("/api/analysis/demo/generate")
-    def analysis_demo_generate(body: DemoRequest):
+    def analysis_demo_generate(body: DemoRequest, authorization: Optional[str] = Header(None)):
+        who(authorization, "operator")
         try:
             return analysis.api_generate_demo(body.scenario, body.duration_s, body.seed)
         except Exception as err:
@@ -497,8 +498,9 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         def spa(path: str):
             if path.startswith(("api/", "ws")):
                 return JSONResponse({"detail": "Not found"}, status_code=404)
-            file = DIST / path
-            return FileResponse(file if path and file.is_file() else DIST / "index.html")
+            file = (DIST / path).resolve()           # an encoded ../ must not reach files outside the web app
+            inside = file.is_relative_to(DIST.resolve()) and file.is_file()
+            return FileResponse(file if inside else DIST / "index.html")
 
     return app
 

@@ -8,7 +8,7 @@ and keeps the two codebases loosely coupled.
 """
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import numpy as np
 import pandas as pd
@@ -91,19 +91,35 @@ def _df_to_records(df, max_rows=10000):
 # Session management
 # ---------------------------------------------------------------------------
 
+def _load(session_file):
+    """Load a saved session by name. The caller's path is never opened: only its last part is
+    compared with the files in the two session folders."""
+    name = PureWindowsPath(session_file).name          # splits at / and at \\
+    for folder in (pm_config.RAW_DIR, pm_config.DEMO_DIR):
+        for path in folder.glob("*.csv"):
+            if path.name == name:
+                return load_session(path)
+    raise ValueError("unknown session")
+
+
+def _load_model(version):
+    """A saved model, or None. Loading a model runs code from its file, so only listed ones are opened."""
+    return load_model(version) if version in [m["model_version"] for m in list_models()] else None
+
+
 def api_list_sessions():
     """All saved sessions as a JSON-serialisable list."""
     sessions = list_sessions()
     if sessions.empty:
         return []
+    sessions["file"] = [Path(f).name for f in sessions["file"]]
     return _df_to_records(sessions)
 
 
 def api_load_session(session_file):
-    """Load a session by its file path and return the dataframe + metadata."""
-    path = Path(session_file)
-    df, accel, report = load_session(path)
-    session_id = df["session_id"].iloc[0] if "session_id" in df.columns else path.stem
+    """Load a session by its file name and return the dataframe + metadata."""
+    df, accel, report = _load(session_file)
+    session_id = df["session_id"].iloc[0] if "session_id" in df.columns else PureWindowsPath(session_file).stem
     sources = sorted(df["data_source"].unique())
     return {
         "session_id": session_id,
@@ -125,7 +141,7 @@ def api_load_session(session_file):
 
 def api_data_quality(session_file):
     """Data quality report for a session."""
-    df, _, _ = load_session(Path(session_file))
+    df, _, _ = _load(session_file)
     quality = sensor_quality_summary(df)
     timing = timestamp_quality(df)
     stats = summary_statistics(df)
@@ -144,15 +160,10 @@ def api_data_quality(session_file):
 
 def api_run_detectors(session_file, model_version=None):
     """Run all three detectors on a session. Returns JSON-safe result summary."""
-    df, accel, _ = load_session(Path(session_file))
+    df, accel, _ = _load(session_file)
     settings = pm_load_settings()
 
-    model = None
-    if model_version:
-        try:
-            model = load_model(model_version)
-        except Exception:
-            pass
+    model = _load_model(model_version)
 
     result = run_detectors(df, accel, settings, model)
     alerts = result["alerts"]
@@ -187,7 +198,7 @@ def api_run_detectors(session_file, model_version=None):
 
 def api_vibration(session_file):
     """Vibration burst features + FFT for one session."""
-    df, accel, _ = load_session(Path(session_file))
+    df, accel, _ = _load(session_file)
     from src.processing.vibration_features import features_per_burst
     if accel is None or accel.empty:
         return {"has_bursts": False, "bursts": [], "message": "No raw acceleration bursts in this session."}
@@ -233,7 +244,7 @@ def api_list_models():
 
 def api_train_model(session_file, conditions=""):
     """Train an Isolation Forest model on a single session."""
-    df, accel, _ = load_session(Path(session_file))
+    df, accel, _ = _load(session_file)
     settings = pm_load_settings()
     source = sorted(df["data_source"].unique())
     source = source[0] if len(source) == 1 else "unknown"
@@ -255,8 +266,8 @@ def api_train_model(session_file, conditions=""):
 
 def api_compare(file_a, file_b):
     """Compare two saved sessions."""
-    df_a, _, _ = load_session(Path(file_a))
-    df_b, _, _ = load_session(Path(file_b))
+    df_a, _, _ = _load(file_a)
+    df_b, _, _ = _load(file_b)
     id_a = df_a["session_id"].iloc[0] if "session_id" in df_a.columns else "A"
     id_b = df_b["session_id"].iloc[0] if "session_id" in df_b.columns else "B"
     table, warnings = compare_sessions(
@@ -290,7 +301,7 @@ def api_generate_demo(scenario, duration_s=900, seed=42):
         "session_id": session_id,
         "scenario": scenario,
         "samples": len(df),
-        "file": str(path),
+        "file": path.name,
         "data_source": SOURCE_SYNTHETIC,
     }
 
@@ -321,14 +332,9 @@ def api_save_pm_settings(settings):
 
 def api_report_html(session_file, model_version=None):
     """Generate an HTML summary report for a session."""
-    df, accel, _ = load_session(Path(session_file))
+    df, accel, _ = _load(session_file)
     settings = pm_load_settings()
-    model = None
-    if model_version:
-        try:
-            model = load_model(model_version)
-        except Exception:
-            pass
+    model = _load_model(model_version)
 
     result = run_detectors(df, accel, settings, model)
     quality = sensor_quality_summary(df)
