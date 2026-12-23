@@ -84,7 +84,7 @@ export default function Assembly({ def, explode = 0, lift = false, interactive =
   // one private material set per component, so one component can be highlighted or sectioned alone
   const mats = useMemo(() => asm.parts.map((p) => {
     const set: Partial<Record<MatKey, THREE.MeshStandardMaterial>> = {}
-    for (const m of p.meshes) set[m.mat] ||= makeMaterial(m.mat, def.type)
+    for (const m of p.meshes) set[m.mat] ||= makeMaterial(m.mat, def.type, m.map?.make())
     return set
   }), [asm, def.type])
   const crateMat = useMemo(() => makeMaterial('crate', def.type), [def.type])
@@ -170,11 +170,12 @@ export default function Assembly({ def, explode = 0, lift = false, interactive =
           m.clippingPlanes = wantClip
           m.clipIntersection = true
           m.clipShadows = true
-          m.transparent = ghost
-          m.opacity = ghost ? 0.2 : 1
-          m.depthWrite = !ghost
+          const own = m.userData.opacity as number         // glass is translucent even outside the X-ray view
+          m.transparent = ghost || own < 1
+          m.opacity = ghost ? 0.2 : own
+          m.depthWrite = !m.transparent
           if (m.map === null) m.side = cut || ghost ? THREE.DoubleSide : THREE.FrontSide
-          if (wasTransparent !== ghost || hadClip !== !!wantClip) m.needsUpdate = true
+          if (wasTransparent !== m.transparent || hadClip !== !!wantClip) m.needsUpdate = true
         }
       }
       if (isSus) for (const m of Object.values(set)) if (m) m.emissiveIntensity = pulse

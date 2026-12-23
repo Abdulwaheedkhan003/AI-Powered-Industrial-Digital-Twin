@@ -13,6 +13,7 @@
 // These are conceptual models built for illustration. They are not manufacturer geometry.
 import { stagedK } from './kinematics'
 import * as THREE from 'three'
+import { ELECTRONICS } from './electronics'     // circular on purpose: both sides only use the other inside functions
 import { G, V3, around, at, axialBlades, bearingParts, beltLoop, bolts, box, capsule, cyl, fins, gear, impellerVanes, lathe, merge, out, paint, pipe, spokedWheel, torus, tube } from './geom'
 import { cageRatio, gearRatio, meshOffsets } from './kinematics'
 import type { MatKey } from './materials'
@@ -22,7 +23,9 @@ export type Motion =
   | { kind: 'piston'; r: number; l: number; ratio: number }
   | { kind: 'rod'; r: number; l: number; ratio: number }
   | { kind: 'belt'; radius: number; ratio: number; tile: number }
-export type MeshDef = { geo: G; mat: MatKey; pivot?: V3; motion?: Motion }
+/** A printed surface (silkscreen, chip marking). Drawn on first use; at most one per component. */
+export type Decal = { id: string; make: () => THREE.Texture }
+export type MeshDef = { geo: G; mat: MatKey; pivot?: V3; motion?: Motion; map?: Decal }
 export type PartDef = {
   id: string; lib: string; name?: string; pos: V3; explode: V3; order: number; meshes: MeshDef[]
   rank?: number          // 0 = leaves first in the staged explosion, 1 = last
@@ -43,11 +46,11 @@ export type AssemblyDef = {
 }
 
 const DARK = 0x30363d
-const M = (geo: G | (G | G[])[], mat: MatKey, extra: Partial<MeshDef> = {}): MeshDef => ({ geo: merge(Array.isArray(geo) ? geo : [geo]), mat, ...extra })
+export const M = (geo: G | (G | G[])[], mat: MatKey, extra: Partial<MeshDef> = {}): MeshDef => ({ geo: merge(Array.isArray(geo) ? geo : [geo]), mat, ...extra })
 const sharp = (pts: [number, number][]) => pts.flatMap((p, i) => (i === 0 || i === pts.length - 1 ? [p] : [p, p])) as [number, number][]
 
 const STATE: Record<Motion['kind'], string> = { rotate: 'Rotating', piston: 'Reciprocating', rod: 'Swinging and reciprocating', belt: 'Travelling' }
-function part(id: string, lib: string, pos: V3, explode: V3, meshes: MeshDef[], opts: Partial<PartDef> = {}): PartDef {
+export function part(id: string, lib: string, pos: V3, explode: V3, meshes: MeshDef[], opts: Partial<PartDef> = {}): PartDef {
   const b = new THREE.Box3()
   for (const m of meshes) {
     const mb = m.geo.boundingBox!.clone()
@@ -68,7 +71,7 @@ function bearing(id: string, lib: string, name: string, pos: V3, explode: V3, ax
   p.state = 'Outer race stationary; inner race turns with the shaft; balls and cage turn at about 40% of shaft speed'
   return p
 }
-const finish = (def: Omit<AssemblyDef, 'lift'>): AssemblyDef => {
+export const finish = (def: Omit<AssemblyDef, 'lift'>): AssemblyDef => {
   def.parts.forEach((p, i) => { p.order = i })
   const drop = Math.max(0, ...def.parts.map((p) => -(p.pos[1] + p.box.min.y + p.explode[1])))
   return { ...def, lift: drop + 0.05 }
@@ -334,7 +337,7 @@ const cache: Record<string, AssemblyDef> = {}
 export function getAssembly(type: string, drive?: { drum_radius_m?: number; reduction?: number }): AssemblyDef {
   const key = type === 'conveyor' ? `conveyor:${drive?.drum_radius_m ?? 0.1}:${drive?.reduction ?? 1}` : type
   if (!cache[key]) {
-    cache[key] = type === 'cooling_fan' ? coolingFan() : type === 'pump' ? pump() : type === 'compressor' ? compressor() : type === 'gearbox' ? gearbox()
+    cache[key] = ELECTRONICS[type] ? ELECTRONICS[type]() : type === 'cooling_fan' ? coolingFan() : type === 'pump' ? pump() : type === 'compressor' ? compressor() : type === 'gearbox' ? gearbox()
       : type === 'conveyor' ? conveyor(drive?.drum_radius_m ?? 0.1, drive?.reduction ?? 1) : motor(type === 'dc_motor' ? 'dc_motor' : 'motor')
     stage(cache[key])
   }

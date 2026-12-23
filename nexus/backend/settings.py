@@ -6,7 +6,7 @@ change them. Environment variables override the file.
 """
 import os
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]                 # .../nexus
@@ -30,7 +30,9 @@ class Settings:
     auto_faults: bool = False    # let one virtual machine develop a fault at random
     open_local: bool = False     # requests from this computer need no sign-in (full access)
     open_access: bool = False    # demo deployment: full access without requiring local loopback
-
+    agent_key: str = field(default="", repr=False)   # Anthropic or Gemini API key, see agent_access; empty = agents answer by rules
+    agent_model: str = "claude-opus-5-6"
+    agent_hourly_limit: int = 60                     # paid answers per hour, for all users together
 
 
 def _read_env_file(path):
@@ -55,8 +57,20 @@ def ensure_env_file(path=ENV_FILE):
         f"NEXUS_OPERATOR_PASSWORD={secrets.token_urlsafe(9)}\n"
         "# Optional: connect to the ESP32 automatically at start-up, e.g. COM5\n"
         "NEXUS_SERIAL_PORT=\n"
-        "NEXUS_SERIAL_BAUD=115200\n", encoding="utf-8")
+        "NEXUS_SERIAL_BAUD=115200\n"
+        "# Optional: lets the agents answer with Claude or Gemini. Without a key they answer by rules.\n"
+        "# On the free tier of Gemini, Google may use what is sent and people may read it.\n"
+        "ANTHROPIC_API_KEY=\n"
+        "GEMINI_API_KEY=\n", encoding="utf-8")
     return True
+
+
+def agent_access(claude_key, gemini_key, model):
+    """The key and model the agents use. With both keys Claude answers, unless a Gemini model is chosen.
+    A model of the provider without a key is ignored."""
+    if gemini_key and (model.startswith("gemini") or not claude_key):
+        return gemini_key, model if model.startswith("gemini") else "gemini-helium"
+    return claude_key, model if model and not model.startswith("gemini") else "claude-opus-5-6"
 
 
 def load_settings(env_file=ENV_FILE):
@@ -65,6 +79,7 @@ def load_settings(env_file=ENV_FILE):
     def get(key, default=""):
         return os.environ.get(key, file_values.get(key, default))
 
+    agent_key, agent_model = agent_access(get("ANTHROPIC_API_KEY"), get("GEMINI_API_KEY"), get("NEXUS_AGENT_MODEL"))
     return Settings(
         secret=get("NEXUS_SECRET"),
         admin_password=get("NEXUS_ADMIN_PASSWORD"),
@@ -76,4 +91,7 @@ def load_settings(env_file=ENV_FILE):
         auto_faults=get("NEXUS_AUTO_FAULTS", "1") != "0",
         open_local=get("NEXUS_OPEN_LOCAL", "1") != "0",
         open_access=get("NEXUS_OPEN_ACCESS", "1" if os.environ.get("RENDER") else "0") != "0",
+        agent_key=agent_key,
+        agent_model=agent_model,
+        agent_hourly_limit=int(get("NEXUS_AGENT_HOURLY_LIMIT") or 60),
     )

@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } fr
 import Shell, { Boot, Toasts } from './components/Shell'
 import { startStream } from './lib/store'
 import Command from './pages/Command'
+import Devices from './pages/Devices'
 import Landing from './pages/Landing'
 import { Analytics, Events, Health, Settings } from './pages/Operations'
 import { Assets, Monitoring } from './pages/Plant'
@@ -33,6 +34,7 @@ function App() {
         <Route path="/app" element={<Shell />}>
           <Route index element={<Navigate to="command" replace />} />
           <Route path="command" element={<Command />} />
+          <Route path="devices" element={<Devices />} />
           <Route path="overview" element={<ToCommand />} />
           <Route path="twin" element={<ToCommand />} />
           <Route path="assets" element={<Assets />} />

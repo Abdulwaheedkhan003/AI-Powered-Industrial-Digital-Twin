@@ -473,6 +473,7 @@ function FrameCheck({ viewId, asm, api, lift }: { viewId: string; asm: AssemblyD
 
 export type MachineViewProps = {
   assetId: string; viewId: string
+  def?: AssetDef                   // show this instead of looking `assetId` up on the site (sensing-node devices)
   mode?: 'assembled' | 'exploded'
   explode?: number
   cutaway?: boolean; xray?: boolean; labels?: boolean; isolate?: boolean
@@ -486,9 +487,9 @@ export type MachineViewProps = {
   partNames?: Record<string, string>
 }
 
-export function MachineView({ assetId, viewId, mode = 'assembled', explode = 0, cutaway = false, xray = false, labels = false, isolate = false, selected = null, suspects, onSelect, fitKey = 0, focusPart = null, companions, preset, interactive = true, runWhileExploded = false, showFlow = false, spin = 0, scan = false, labelIds, partNames = {} }: MachineViewProps) {
+export function MachineView({ assetId, viewId, def: given, mode = 'assembled', explode = 0, cutaway = false, xray = false, labels = false, isolate = false, selected = null, suspects, onSelect, fitKey = 0, focusPart = null, companions, preset, interactive = true, runWhileExploded = false, showFlow = false, spin = 0, scan = false, labelIds, partNames = {} }: MachineViewProps) {
   const assets = useStore((s) => s.site?.assets) || []
-  const def = assets.find((a) => a.asset_id === assetId)
+  const def = given || assets.find((a) => a.asset_id === assetId)
   const [wrap, inView] = useInView<HTMLDivElement>()
   const api = useRef<AssemblyApi | null>(null)
   const refs = useRef<Record<string, { el: HTMLElement | null; line: SVGLineElement | null; dot: SVGCircleElement | null }>>({})

@@ -546,3 +546,46 @@ def test_automatic_fault_is_detected_explained_and_repaired(tmp_path):
     assert engine.sims[asset_id].scenario is None and engine.state[asset_id]["anomaly"] == "NORMAL"
     with pytest.raises(Exception):
         engine.repair("MOTOR-001")                     # only virtual machines can be repaired this way
+
+
+# ---- web app -----------------------------------------------------------------
+def test_the_web_app_never_serves_files_outside_its_folder(settings, tmp_path, monkeypatch):
+    dist = tmp_path / "frontend" / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("INDEX")
+    (dist / "logo.svg").write_text("LOGO")
+    (tmp_path / ".env").write_text("SECRET")
+    monkeypatch.setattr("main.DIST", dist)
+    with TestClient(create_app(settings, run_loop=False, raw_export_dir=tmp_path / "raw")) as client:
+        assert client.get("/logo.svg").text == "LOGO"
+        assert client.get("/app/plant").text == "INDEX"
+        absolute = (tmp_path / ".env").as_posix().replace(":", "%3A")
+        for path in ("/%2e%2e/%2e%2e/.env", "/..%2f..%2f.env", "/..%5c..%5c.env", "/" + absolute, "/%2F" + absolute.lstrip("/")):
+            assert client.get(path).text == "INDEX", path
+
+
+def test_the_analysis_opens_only_saved_sessions_and_models(settings, tmp_path, monkeypatch):
+    import analysis
+    for name in ("RAW_DIR", "DEMO_DIR", "MODELS_DIR"):
+        monkeypatch.setattr(analysis.pm_config, name, tmp_path / name)
+    loaded = []
+    monkeypatch.setattr(analysis, "load_model", lambda version: loaded.append(version))
+    with TestClient(create_app(settings, run_loop=False, raw_export_dir=tmp_path / "raw")) as client:
+        demo, op = {"scenario": "stable_baseline", "duration_s": 120}, token(client, "operator")
+        assert client.post("/api/analysis/demo/generate", json=demo).status_code == 401
+        name = client.post("/api/analysis/demo/generate", json=demo, headers=op).json()["file"]
+        assert [s["file"] for s in client.get("/api/analysis/sessions").json()] == [name]
+        assert client.get(f"/api/analysis/sessions/{name}").json()["samples"] == 120
+
+        outside = tmp_path / "outside.csv"
+        outside.write_bytes((tmp_path / "DEMO_DIR" / name).read_bytes())
+        for path in (outside.as_posix(), str(outside), "../outside.csv", "..%5Coutside.csv", "..%2Foutside.csv"):
+            for method, url in (("GET", "sessions"), ("GET", "quality"), ("GET", "vibration"), ("GET", "report"), ("POST", "detect")):
+                reply = client.request(method, f"/api/analysis/{url}/{path}")
+                assert reply.status_code in (400, 404, 405) and "sensors" not in reply.text, (url, path)
+            assert client.post("/api/analysis/train", json={"session_file": path}, headers=op).status_code == 400
+            assert client.get("/api/analysis/compare", params={"file_a": name, "file_b": path}).status_code == 400
+        for version in ("../outside", str(tmp_path / "outside"), "//server/share/model"):
+            assert client.post(f"/api/analysis/detect/{name}", params={"model_version": version}).status_code == 200
+            assert client.get(f"/api/analysis/report/{name}", params={"model_version": version}).status_code == 200
+        assert loaded == []                            # loading a model file runs code from it

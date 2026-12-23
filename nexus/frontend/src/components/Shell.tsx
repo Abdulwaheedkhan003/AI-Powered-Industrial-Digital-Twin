@@ -6,9 +6,9 @@ import { act, api, fmtTime, openLogin, setAuth, useStore } from '../lib/store'
 import { Icon } from './ui'
 
 export const NAV: [string, string, string][] = [
-  ['command', 'Command Centre', 'twin'], ['assets', 'Assets', 'assets'],
-  ['monitoring', 'Live Monitoring', 'monitor'], ['diagnostics', 'AI Diagnostics', 'diag'],
-  ['maintenance', 'Maintenance', 'wrench'], ['analytics', 'Analytics', 'chart'], ['events', 'Event History', 'events'],
+  ['command', 'Command Centre', 'twin'], ['devices', 'Devices', 'chip'], ['assets', 'Assets', 'assets'],
+  ['monitoring', 'Live Monitoring', 'monitor'], ['diagnostics', 'AI Diagnostics', 'diag'], ['simulator', 'Fault Simulator', 'sim'],
+  ['maintenance', 'Maintenance', 'wrench'], ['analytics', 'Analytics', 'chart'], ['analysis', 'Analysis Hub', 'search'], ['events', 'Event History', 'events'],
   ['health', 'System Health', 'health'], ['settings', 'Settings', 'settings'],
 ]
 

@@ -1,13 +1,14 @@
 // Command centre: the whole plant on one page, top to bottom.
 //   1. the plant floor in 3D      2. one card per machine
 //   3. the selected machine in 3D with its live readings
-//   4. trend and recent events
+//   4. the machine's agent, trend and recent events
 // A machine that develops a fault glows red; opening it starts the fault autopsy.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import Agent, { SetTurns, Turn } from '../components/Agent'
 import { useLivePoints } from '../components/domain'
 import LineChart, { SERIES_COLORS } from '../components/LineChart'
-import { Icon, Seg, useFetch } from '../components/ui'
+import { ErrorNote, Icon, Seg, useFetch } from '../components/ui'
 import { Tone, assetStatus, hasLiveData, readingStatus } from '../lib/status'
 import { AssetDef, AssetState, act, api, buffers, fmtNum, fmtTime, useAsset, useStore } from '../lib/store'
 import { getAssembly } from '../three/assemblies'
@@ -86,6 +87,22 @@ function Cards({ defs, assetId, onSelect, thumbs }: { defs: AssetDef[]; assetId:
   )
 }
 
+// ------------------------------------------------------------------ the machine's agent
+type Machine = { asset_id: string; name: string; parts: Record<string, { component: string; name: string; sections: number }> }
+type Machines = { mode: 'CLAUDE' | 'GEMINI' | 'RULES'; model: string | null; questions: string[]; machines: Machine[] }
+type Chat = { machines: Machines; turns: Turn[]; setTurns: SetTurns }
+
+function MachineAgent({ def, chat, part, setPart, focusOnOpen }: { def: AssetDef; chat: Chat; part: string | null; setPart: (id: string | null) => void; focusOnOpen?: boolean }) {
+  const { machines, turns, setTurns } = chat
+  const parts = machines.machines.find((m) => m.asset_id === def.asset_id)?.parts || {}
+  const p = part ? parts[part] : null
+  const documents = new Set(Object.values(parts).map((x) => x.component)).size
+  return <Agent title={`${def.name} agent`} topic={def.name} url={`/machines/${def.asset_id}/agent`} assetId={def.asset_id} questions={machines.questions}
+    subtitle={`${machines.model ?? 'rules only, no language model'} · ${p ? `${p.sections} document sections` : `documents for ${documents} components`}`}
+    intro="Click a part in the 3D view to ask about it, or ask about the whole machine. The agent reads this machine's signals, diagnosis and work orders and cites the documents of the part. It cannot change anything."
+    part={part && p ? { id: part, name: p.name } : null} onClearPart={() => setPart(null)} focusOnOpen={focusOnOpen} turns={turns} setTurns={setTurns} />
+}
+
 // ------------------------------------------------------------------ 3. selected machine
 function Readings({ def, a }: { def: AssetDef; a?: AssetState }) {
   if (def.type === 'conveyor') {
@@ -119,15 +136,14 @@ function Readings({ def, a }: { def: AssetDef; a?: AssetState }) {
   )
 }
 
-function Stage({ def, a, onAutopsy }: { def: AssetDef; a?: AssetState; onAutopsy: (id: string) => void }) {
+function Stage({ def, a, part, setPart, onAsk, onAutopsy }: { def: AssetDef; a?: AssetState; part: string | null; setPart: (id: string | null) => void; onAsk?: () => void; onAutopsy: (id: string) => void }) {
   const site = useStore((s) => s.site)
   const gl = useMemo(webglAvailable, [])
   const asm = useMemo(() => getAssembly(def.type, (def as any).drive), [def])
   const [open, setOpen] = useState(0)                 // explosion, 0..100
   const [xray, setXray] = useState(false), [cutaway, setCutaway] = useState(false), [labels, setLabels] = useState(false), [spin, setSpin] = useState(true)
-  const [part, setPart] = useState<string | null>(null)
   const [fitKey, setFitKey] = useState(0)
-  useEffect(() => { setOpen(0); setPart(null); setXray(false); setCutaway(false); setLabels(false) }, [def.asset_id])
+  useEffect(() => { setOpen(0); setXray(false); setCutaway(false); setLabels(false) }, [def.asset_id])
   const fault = isFault(a)
   const dx = useFetch<any>(() => (fault ? api(`/autopsy/${def.asset_id}`) : Promise.resolve(null)), [def.asset_id, fault], fault ? 3000 : 0)
   const top = fault ? dx.data?.hypotheses?.[0] : null
@@ -176,6 +192,7 @@ function Stage({ def, a, onAutopsy }: { def: AssetDef; a?: AssetState; onAutopsy
               {suspects.includes(p.lib) && <p className="tone-crit" style={{ marginBottom: 6 }}><b>The fault is most likely here.</b></p>}
               <p>{comp?.description || 'Part of this machine.'}</p>
               <dl><dt>Motion</dt><dd>{p.state}</dd>{comp?.failure_modes && <><dt>Wears by</dt><dd>{comp.failure_modes.join(', ')}</dd></>}</dl>
+              {onAsk && <button className="btn sm" style={{ marginTop: 10 }} onClick={onAsk}>Ask the agent about this part<Icon name="arrow" /></button>}
             </> : <p className="muted">Click any part of the machine to see what it does. {asm.parts.length} separate parts.</p>}
           </div>
         </div>
@@ -240,12 +257,13 @@ function MiniTrend({ points, onset, limit, unit }: { points: [number, number][];
   )
 }
 
-function Autopsy({ def, onClose }: { def: AssetDef; onClose: () => void }) {
+function Autopsy({ def, chat, onClose }: { def: AssetDef; chat: Chat | null; onClose: () => void }) {
   const site = useStore((s) => s.site)
   const a = useAsset(def.asset_id)
   const asm = useMemo(() => getAssembly(def.type, (def as any).drive), [def])
   const [step, setStep] = useState(0)
   const [auto, setAuto] = useState(true)
+  const [part, setPart] = useState<string | null>(null), [asking, setAsking] = useState(false)
   const dx = useFetch<any>(() => api(`/autopsy/${def.asset_id}`), [def.asset_id], 2500)
   const d = dx.data
   const top = d?.hypotheses?.[0]
@@ -256,11 +274,12 @@ function Autopsy({ def, onClose }: { def: AssetDef; onClose: () => void }) {
     return () => clearTimeout(t)
   }, [step, auto, !!top])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.value)) onClose() }     // not while a question is being typed
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
-  const go = (n: number) => { setAuto(false); setStep(n) }
+  const go = (n: number) => { setAuto(false); setAsking(false); setStep(n) }
+  const ask = (id: string | null) => { setAuto(false); setPart(id); setAsking(true); if (step === 0) setStep(1) }
   const names = useMemo(() => Object.fromEntries(Object.entries(site?.components || {}).map(([k, v]: any) => [k, v.name])), [site])
   const evidence: any[] = (d?.evidence || []).filter((e: any) => e.kind !== 'environment')
   const moved = evidence.filter((e) => e.direction === 'up' || e.direction === 'down')
@@ -269,20 +288,20 @@ function Autopsy({ def, onClose }: { def: AssetDef; onClose: () => void }) {
   const partName = susPart ? susPart.name || names[susPart.lib] || susPart.id : d?.component?.name
   const waiting = <p className="muted">Collecting evidence… the fault is still developing and the picture sharpens every second.</p>
   return (
-    <div className="autopsy" role="dialog" aria-modal="true" aria-label={`Fault autopsy of ${def.name}`}>
+    <div className={`autopsy ${asking ? 'asking' : ''}`} role="dialog" aria-modal="true" aria-label={`Fault autopsy of ${def.name}`}>
       <div className="autopsy-view">
         <MachineView assetId={def.asset_id} viewId="autopsy" mode={step >= 1 ? 'exploded' : 'assembled'} explode={step >= 1 ? 1 : 0} xray={step >= 2} scan={step === 0}
-          labels={step >= 2} labelIds={susPart ? [susPart.id] : []} selected={null} suspects={step >= 2 && top?.component_id ? [top.component_id] : []}
-          focusPart={step >= 2 && susPart ? susPart.id : null} spin={step === 0 ? 5 : step === 1 ? 1.6 : 0.7} runWhileExploded interactive={false} partNames={names} />
+          labels={step >= 2 || !!part} labelIds={[step >= 2 ? susPart?.id : null, part].filter(Boolean) as string[]} selected={part} onSelect={chat ? (id) => (id ? ask(id) : setPart(null)) : undefined} suspects={step >= 2 && top?.component_id ? [top.component_id] : []}
+          focusPart={step >= 2 && susPart ? susPart.id : null} spin={step === 0 ? 5 : step === 1 ? 1.6 : 0.7} runWhileExploded interactive={step >= 1 && !!chat} partNames={names} />
         <div className="autopsy-tag"><i className="dot crit" />FAULT AUTOPSY · {def.name}</div>
         <div className="autopsy-caption">{['Scanning every signal against its healthy baseline', 'Opening the machine part by part', partName ? `Fault located: ${partName}` : 'Locating the fault', 'Tracing cause and effect', 'What to do next'][step]}</div>
       </div>
       <div className="autopsy-panel">
         <header>
-          <div className="steps">{STEPS.map((s, i) => <button key={s} className={i === step ? 'on' : i < step ? 'done' : ''} onClick={() => go(i)}><i>{i + 1}</i>{s}</button>)}</div>
+          <div className="steps">{STEPS.map((s, i) => <button key={s} className={i === step && !asking ? 'on' : i <= step ? 'done' : ''} onClick={() => go(i)}><i>{i + 1}</i>{s}</button>)}</div>
           <button className="btn ghost icon" aria-label="Close autopsy" onClick={onClose}><Icon name="x" /></button>
         </header>
-        <div className="autopsy-body" key={step}>
+        {asking && chat ? <MachineAgent def={def} chat={chat} part={part} setPart={setPart} focusOnOpen /> : <div className="autopsy-body" key={step}>
           {step === 0 && <>
             <h3>What the sensors show</h3>
             <p className="muted">Each reading over the last {d?.window_s || 30} seconds, compared with this machine's healthy baseline.</p>
@@ -304,8 +323,8 @@ function Autopsy({ def, onClose }: { def: AssetDef; onClose: () => void }) {
           </>}
           {step === 1 && <>
             <h3>Opening the machine</h3>
-            <p className="muted">The casing comes away so each of the {asm.parts.length} parts can be examined on its own.</p>
-            <div className="chips">{asm.parts.map((p) => <span key={p.id} className={p.lib === top?.component_id ? 'hot' : ''}>{p.name || names[p.lib] || p.id}</span>)}</div>
+            <p className="muted">The casing comes away so each of the {asm.parts.length} parts can be examined on its own.{chat && ' Click a part to ask about it.'}</p>
+            <div className="chips">{asm.parts.map((p) => <button key={p.id} disabled={!chat} className={p.lib === top?.component_id ? 'hot' : ''} onClick={() => ask(p.id)}>{p.name || names[p.lib] || p.id}</button>)}</div>
             {!top && waiting}
           </>}
           {step === 2 && (top ? <>
@@ -341,12 +360,13 @@ function Autopsy({ def, onClose }: { def: AssetDef; onClose: () => void }) {
               <dt>State now</dt><dd>{assetStatus(a).label}</dd>
             </dl>
           </>}
-        </div>
+        </div>}
         <footer>
-          <button className="btn" disabled={step === 0} onClick={() => go(step - 1)}>Back</button>
-          {step < STEPS.length - 1 ? <button className="btn primary" onClick={() => go(step + 1)}>Next<Icon name="arrow" /></button>
+          {!asking && <button className="btn" disabled={step === 0} onClick={() => go(step - 1)}>Back</button>}
+          {asking ? null : step < STEPS.length - 1 ? <button className="btn primary" onClick={() => go(step + 1)}>Next<Icon name="arrow" /></button>
             : def.data_mode === 'SIMULATED' ? <button className="btn primary" onClick={repair}><Icon name="wrench" />Mark as repaired</button> : <button className="btn primary" onClick={onClose}>Done</button>}
-          <button className="btn ghost" onClick={() => { setAuto(true); setStep(0) }}><Icon name="reset" />Replay</button>
+          {chat && <button className="btn" aria-pressed={asking} onClick={() => (asking ? setAsking(false) : ask(part || susPart?.id || null))}>{asking ? 'Back to the findings' : 'Ask the agent'}</button>}
+          <button className="btn ghost" onClick={() => { setAuto(true); setAsking(false); setPart(null); setStep(0) }}><Icon name="reset" />Replay</button>
         </footer>
       </div>
     </div>
@@ -361,6 +381,11 @@ export default function Command() {
   const defs = useMemo(() => (site?.assets || []).filter((d) => d.data_mode !== 'REPLAY'), [site])
   const thumbs = useThumbs(useMemo(() => defs.map((d) => ({ type: d.type, drive: (d as any).drive })), [defs]))
   const [autopsy, setAutopsy] = useState<string | null>(null)
+  const machines = useFetch<Machines>(() => api('/machines'), [])
+  const [chats, setChats] = useState<Record<string, Turn[]>>({})           // one conversation per machine
+  const [picked, setPicked] = useState<{ asset: string; part: string } | null>(null)
+  const agentRef = useRef<HTMLDivElement>(null)
+  const chat = (id: string): Chat | null => (machines.data ? { machines: machines.data, turns: chats[id] || [], setTurns: (fn) => setChats((c) => ({ ...c, [id]: fn(c[id] || []) })) } : null)
   const assetId = defs.find((d) => d.asset_id === params.get('asset'))?.asset_id || defs[0]?.asset_id || ''
   const def = defs.find((d) => d.asset_id === assetId)
   const a = assets.find((x) => x.asset_id === assetId)
@@ -372,13 +397,22 @@ export default function Command() {
   const openAutopsy = (id: string) => { setParams({ asset: id }, { replace: true }); setAutopsy(id) }
   const autopsyDef = defs.find((d) => d.asset_id === autopsy)
   if (!site || !def) return null
+  const part = picked?.asset === assetId ? picked.part : null              // a selection belongs to one machine
+  const setPart = (id: string | null) => setPicked(id ? { asset: assetId, part: id } : null)
+  const stageChat = chat(assetId)
+  const goAsk = () => { agentRef.current?.scrollIntoView({ block: 'center' }); agentRef.current?.querySelector<HTMLInputElement>('.input')?.focus({ preventScroll: true }) }
   return (
     <div className="cc">
+      <div style={{ display: 'contents' }} inert={!!autopsyDef}>
       <Floor defs={defs} assetId={assetId} onSelect={select} onAutopsy={openAutopsy} />
       <Cards defs={defs} assetId={assetId} onSelect={select} thumbs={thumbs} />
-      <Stage def={def} a={a} onAutopsy={openAutopsy} />
-      <div className="row2"><Trend def={def} a={a} /><Events defs={defs} onSelect={select} /></div>
-      {autopsyDef && <Autopsy key={autopsyDef.asset_id} def={autopsyDef} onClose={() => setAutopsy(null)} />}
+      <Stage def={def} a={a} part={part} setPart={setPart} onAsk={stageChat ? goAsk : undefined} onAutopsy={openAutopsy} />
+      <div className="row2" ref={agentRef}>
+        {stageChat ? <MachineAgent key={assetId} def={def} chat={stageChat} part={part} setPart={setPart} /> : <div className="pnl"><header className="pnl-h"><h2>{def.name} agent</h2></header><div className="pnl-b">{machines.error ? <ErrorNote error={machines.error} /> : <p className="muted small">Loading…</p>}</div></div>}
+        <div className="stage-side"><Trend def={def} a={a} /><Events defs={defs} onSelect={select} /></div>
+      </div>
+      </div>
+      {autopsyDef && <Autopsy key={autopsyDef.asset_id} def={autopsyDef} chat={chat(autopsyDef.asset_id)} onClose={() => setAutopsy(null)} />}
     </div>
   )
 }

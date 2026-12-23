@@ -1,0 +1,211 @@
+{
+  "_note": "Electronic devices of the sensing node. The keys under parts match the component ids in frontend/src/three/electronics.ts. design_checks are open points to verify on the real wiring, not detected faults; ref names a section of knowledge/<id>.md.",
+  "asset_id": "MOTOR-001",
+  "devices": [
+    {
+      "id": "esp32", "name": "Controller", "part": "ESP32 DevKit V1 (ESP32-WROOM-32)", "bus": "USB serial, 115200 baud",
+      "role": "Reads every sensor, sends one telemetry line every 2 s and answers commands from the backend.",
+      "questions": ["Is the connection healthy?", "Why are lines rejected?", "How do I enable an optional sensor?"],
+      "pins": [["USB", "PC serial port"], ["3V3", "sensor supply"], ["GPIO21 / 22", "I2C SDA / SCL"], ["GPIO34, 36, 39", "input-only sensor pins"]],
+      "channels": [], "capability": null,
+      "specs": [["Logic level", "3.3 V"], ["Supply, absolute maximum", "3.6 V"], ["ADC", "12 bit, best below about 2.45 V"], ["Board", "51.5 x 28.4 mm nominal"]],
+      "design_checks": [
+        {"title": "GPIO pins are not 5 V tolerant", "detail": "Every module powered from 5 V needs its output checked before it reaches a pin.", "ref": "esp32/logic-level-and-supply-limits"},
+        {"title": "Firmware 3.0.0 compiles but has not been flashed", "detail": "Behaviour described from the source code has not been confirmed on a board.", "ref": "esp32/firmware-behaviour"}
+      ],
+      "parts": {
+        "pcb": {"name": "Carrier board", "description": "Carries the module, power supply and USB bridge and breaks the pins out to two headers.", "failure_modes": ["cracked solder joints", "contamination"]},
+        "module": {"name": "WROOM-32 module", "description": "Radio module with its own small board and printed antenna. Soldered to the carrier along three edges.", "failure_modes": ["cold solder joints", "antenna detuned by nearby metal"]},
+        "soc": {"name": "ESP32 processor", "description": "Dual-core microcontroller with the ADC, I2C and UART blocks used by this node.", "failure_modes": ["over-voltage on a pin", "electrostatic discharge", "brown-out resets"]},
+        "flash": {"name": "SPI flash", "description": "Holds the firmware.", "failure_modes": ["corrupted image after an interrupted upload"]},
+        "crystal": {"name": "40 MHz crystal", "description": "Clock reference for the processor and the serial baud rate.", "failure_modes": ["shock damage"]},
+        "shield": {"name": "RF shield can", "description": "Metal lid over the processor, flash and crystal. Contains radio emissions.", "failure_modes": ["dents touching parts below"]},
+        "usb": {"name": "Micro-USB connector", "description": "Power and data from the PC.", "failure_modes": ["worn contacts", "torn pads", "charge-only cable"]},
+        "uart": {"name": "USB to UART bridge", "description": "Converts USB to the serial port. Opening the port can reset the board.", "failure_modes": ["missing driver", "electrostatic discharge"]},
+        "regulator": {"name": "3.3 V regulator", "description": "Drops 5 V to 3.3 V for the module and the sensors.", "failure_modes": ["overheating when sensors draw too much", "drop-out at low USB voltage"]},
+        "buttons": {"name": "EN and BOOT buttons", "description": "EN resets the board. BOOT selects upload mode at reset.", "failure_modes": ["stuck contact"]},
+        "leds": {"name": "Indicator LEDs", "description": "Power and user LED.", "failure_modes": ["none that affect readings"]},
+        "passives": {"name": "Resistors and capacitors", "description": "Decoupling and pull resistors.", "failure_modes": ["cracked capacitor", "missing decoupling causes resets"]},
+        "header_a": {"name": "Pin header, EN to VIN", "description": "Carries the input-only pins used by the ACS712, MQ-5 and light sensor.", "failure_modes": ["loose jumper wire"]},
+        "header_b": {"name": "Pin header, D23 to 3V3", "description": "Carries I2C, the temperature sensor pin and the 3.3 V supply.", "failure_modes": ["loose jumper wire"]}
+      }
+    },
+    {
+      "id": "mpu6050", "name": "Vibration sensor", "part": "MPU-6050 on a GY-521 board", "bus": "I2C, address 0x68, 400 kHz",
+      "role": "Measures acceleration on three axes. Source of both vibration readings.",
+      "questions": ["Can I trust the vibration readings?", "How should I mount the board?", "Why are there no readings?"],
+      "pins": [["SDA", "GPIO21"], ["SCL", "GPIO22"], ["VCC", "3.3 V"], ["AD0", "low (address 0x68)"]],
+      "channels": ["vibration_ms2", "vib_rms_g"], "capability": null,
+      "specs": [["Range set by firmware", "±8 g (4096 counts per g)"], ["Low-pass filter", "184 Hz"], ["Burst", "256 samples at 500 Hz"], ["Package", "4 x 4 x 0.9 mm QFN"]],
+      "design_checks": [
+        {"title": "Mounting decides what is measured", "detail": "A loose or cable-hung board measures itself, not the motor.", "ref": "mpu6050/mounting"},
+        {"title": "Part is end of life", "detail": "Plan a replacement part before building more nodes.", "ref": "mpu6050/lifecycle"}
+      ],
+      "parts": {
+        "pcb": {"name": "GY-521 board", "description": "Small breakout board. The arrows show the X and Y measuring axes; Z points out of the board.", "failure_modes": ["flexing", "loose mounting screws"]},
+        "leadframe": {"name": "Leadframe and pads", "description": "24 pads that connect the chip to the board.", "failure_modes": ["cracked joints from vibration"]},
+        "mems": {"name": "MEMS and signal die", "description": "Proof masses on silicon springs; movement changes a capacitance. Drawn as an illustration.", "failure_modes": ["stiction or damage after a hard shock"]},
+        "package": {"name": "QFN package", "description": "Moulded body that protects the die.", "failure_modes": ["stress from bending the board"]},
+        "regulator": {"name": "Voltage regulator", "description": "Lets the board accept 5 V. With a 3.3 V supply it runs close to drop-out.", "failure_modes": ["drop-out at 3.3 V input"]},
+        "led": {"name": "Power LED", "description": "Lit when the board has power.", "failure_modes": ["none that affect readings"]},
+        "pullups": {"name": "I2C pull-ups and capacitors", "description": "Hold SDA and SCL high between bits.", "failure_modes": ["bus too slow with long wires"]},
+        "header": {"name": "8-pin header", "description": "VCC, GND, SCL, SDA, XDA, XCL, AD0 and INT.", "failure_modes": ["loose jumper wire stops all vibration data"]}
+      }
+    },
+    {
+      "id": "ds18b20", "name": "Temperature sensor", "part": "DS18B20 stainless steel probe", "bus": "1-Wire",
+      "role": "Measures temperature wherever the probe tip is in contact.",
+      "questions": ["Can I trust the temperature right now?", "Why does it show exactly 85 degrees?", "The sensor is missing, what do I check?"],
+      "pins": [["DATA (yellow)", "GPIO4"], ["VDD (red)", "3.3 V"], ["GND (black)", "GND"], ["Pull-up", "4.7 kΩ from DATA to 3.3 V"]],
+      "channels": ["temperature_c"], "capability": null,
+      "specs": [["Range", "−55 to +125 °C"], ["Accuracy", "±0.5 °C from −10 to +85 °C"], ["Resolution", "12 bit, 750 ms conversion"], ["Probe", "6 x 50 mm nominal"]],
+      "design_checks": [
+        {"title": "Probe contact is not verified", "detail": "Air gaps make the reading lag and read low.", "ref": "ds18b20/probe-contact"}
+      ],
+      "parts": {
+        "tube": {"name": "Stainless steel tube", "description": "Seals the sensor and conducts heat to it.", "failure_modes": ["poor thermal contact with the motor"]},
+        "sensor": {"name": "DS18B20 in TO-92", "description": "Digital temperature sensor; the number on the wire is already in degrees.", "failure_modes": ["over-voltage", "counterfeit part outside tolerance"]},
+        "potting": {"name": "Potting compound", "description": "Holds the sensor against the tube and keeps water out.", "failure_modes": ["voids slow the response", "water ingress"]},
+        "sleeve": {"name": "Heat-shrink sleeve", "description": "Strain relief where the cable enters the tube.", "failure_modes": ["splitting lets water in"]},
+        "cable": {"name": "Three-core cable", "description": "Carries supply, ground and data.", "failure_modes": ["fatigue break near the tube"]},
+        "wires": {"name": "Tinned wire ends", "description": "Red supply, black ground, yellow data on common probes. Check yours before connecting.", "failure_modes": ["swapped wires", "loose terminal"]},
+        "pullup": {"name": "4.7 kΩ pull-up resistor", "description": "Required for the 1-Wire bus. Without it no sensor is found.", "failure_modes": ["missing or wrong value"]}
+      }
+    },
+    {
+      "id": "acs712", "name": "Current sensor", "part": "ACS712ELC-05B module", "bus": "Analog",
+      "role": "Measures motor current through the magnetic field of an isolated conductor.",
+      "questions": ["Does the output need a divider?", "Why must the motor be off at boot?", "Current is too high, what now?"],
+      "pins": [["OUT", "GPIO34 (ADC1)"], ["VCC", "5 V"], ["GND", "GND"], ["Screw terminal", "in series with the motor"]],
+      "channels": ["current_a"], "capability": null,
+      "specs": [["Range", "±5 A"], ["Sensitivity", "185 mV/A at 5 V"], ["Output at 0 A", "about 2.5 V (half the supply)"], ["Conductor", "1.2 mΩ"]],
+      "design_checks": [
+        {"title": "Output can exceed the ESP32 input range", "detail": "About 2.5 V at 0 A and 3.4 V at +5 A. The ADC is accurate only to about 2.45 V. Fit a divider and rescale the sensitivity.", "ref": "acs712/adc-range-and-divider"},
+        {"title": "Motor must be off at start-up", "detail": "The firmware takes the zero point while booting. A running motor makes every later reading wrong.", "ref": "acs712/zero-offset-at-boot"}
+      ],
+      "parts": {
+        "pcb": {"name": "Module board", "description": "Wide copper areas carry the motor current; thin tracks carry the signal.", "failure_modes": ["overheated copper at high current"]},
+        "terminal": {"name": "Screw terminal", "description": "The motor supply wire is cut and both ends are clamped here.", "failure_modes": ["loose screw heats up", "reversed direction changes the sign"]},
+        "conductor": {"name": "Primary conductor", "description": "Copper loop inside the chip. The motor current flows through it, isolated from the signal side.", "failure_modes": ["fused by sustained overcurrent"]},
+        "hall_die": {"name": "Hall sensing die", "description": "Turns the field of the conductor into a voltage. Drawn as an illustration.", "failure_modes": ["offset drift with temperature", "disturbed by nearby magnets"]},
+        "ic": {"name": "ACS712 package", "description": "SOIC-8. Pins 1 to 4 carry the current, pins 5 to 8 the signal.", "failure_modes": ["cracked joints", "over-voltage on the supply"]},
+        "led": {"name": "Power LED", "description": "Lit when the module has 5 V.", "failure_modes": ["none that affect readings"]},
+        "passives": {"name": "Filter and bypass capacitors", "description": "The filter capacitor sets the bandwidth and the noise.", "failure_modes": ["missing filter gives noisy readings"]},
+        "header": {"name": "3-pin header", "description": "VCC, OUT and GND.", "failure_modes": ["loose OUT wire gives random values"]}
+      }
+    },
+    {
+      "id": "mq5", "name": "Gas sensor", "part": "MQ-5 module", "bus": "Analog",
+      "role": "Reacts to LPG and natural gas in the surrounding air. Not a motor-health signal and not a safety alarm.",
+      "questions": ["How long is the warm-up?", "Can this be used as a gas alarm for safety?", "Why is the value not in ppm?"],
+      "pins": [["AO", "GPIO36 (ADC1)"], ["DO", "not connected"], ["VCC", "5 V"], ["GND", "GND"]],
+      "channels": ["gas_adc"], "capability": null,
+      "specs": [["Heater", "5.0 ± 0.1 V, up to 950 mW"], ["Preheat for rated accuracy", "48 h or more"], ["Detection range", "300 to 10000 ppm"], ["Output used here", "raw counts, not ppm"]],
+      "design_checks": [
+        {"title": "Not a gas alarm", "detail": "Uncalibrated hobby module. Never rely on it for life safety.", "ref": "mq5/safety-limits"},
+        {"title": "Analog output can approach 5 V", "detail": "Measure AO or add a divider before GPIO36.", "ref": "mq5/output-voltage"}
+      ],
+      "parts": {
+        "pcb": {"name": "Module board", "description": "Carries the sensor, load resistor and comparator.", "failure_modes": ["contamination"]},
+        "base": {"name": "Sensor base and pins", "description": "Six pins: two for the heater, four for the sensing element.", "failure_modes": ["poor contact"]},
+        "element": {"name": "Tin-dioxide sensing element", "description": "Ceramic tube with a coating whose resistance falls when combustible gas is present.", "failure_modes": ["poisoning by silicone vapour", "ageing", "humidity shift"]},
+        "heater": {"name": "Heater coil", "description": "Keeps the element hot. The sensor does not work cold.", "failure_modes": ["open coil", "low supply voltage"]},
+        "mesh_cap": {"name": "Steel mesh cap", "description": "Lets gas in and stops a flame from getting out.", "failure_modes": ["clogged by dust or oil"]},
+        "comparator": {"name": "LM393 comparator", "description": "Creates the on/off output. Not used by this node.", "failure_modes": ["none that affect the analog reading"]},
+        "trimmer": {"name": "Threshold trimmer", "description": "Sets the switching point of the on/off output only.", "failure_modes": ["misadjusted"]},
+        "leds": {"name": "Indicator LEDs", "description": "Power and on/off output.", "failure_modes": ["none that affect readings"]},
+        "passives": {"name": "Load resistor and capacitors", "description": "The load resistor turns the element's resistance into a voltage.", "failure_modes": ["wrong value changes the scale"]},
+        "header": {"name": "4-pin header", "description": "VCC, GND, DO and AO.", "failure_modes": ["loose AO wire gives random values"]}
+      }
+    },
+    {
+      "id": "ldr", "name": "Light sensor", "part": "LDR module with LM393", "bus": "Digital, optional analog",
+      "role": "Reports whether the light is above or below the trimmer level. Describes the surroundings, not the motor.",
+      "questions": ["Does 1 mean bright or dark?", "Why does the output flicker?", "How do I set the threshold?"],
+      "pins": [["DO", "GPIO39 (input only)"], ["AO", "GPIO35 placeholder, disabled"], ["VCC", "3.3 V"], ["GND", "GND"]],
+      "channels": ["ldr_do", "ldr_adc"], "capability": null, "channel_capability": {"ldr_adc": "ldr_adc"},
+      "specs": [["Sensing part", "CdS photoresistor, 5 mm"], ["Digital output", "comparator, inverted in firmware"], ["Analog output", "off in firmware by default"], ["Board", "32 x 14 mm nominal"]],
+      "design_checks": [
+        {"title": "Polarity is not verified", "detail": "Whether 1 means bright depends on the module. Cover the sensor once and note the change.", "ref": "ldr/digital-output-and-polarity"}
+      ],
+      "parts": {
+        "pcb": {"name": "Module board", "description": "Carries the photoresistor and comparator.", "failure_modes": ["contamination"]},
+        "leads": {"name": "Sensor leads", "description": "Hold the photoresistor above the board so it can be bent towards the light.", "failure_modes": ["leads touching each other"]},
+        "ldr": {"name": "Photoresistor", "description": "Cadmium sulphide track whose resistance falls in light.", "failure_modes": ["slow recovery after bright light", "ageing"]},
+        "window": {"name": "Clear coating", "description": "Protects the track from moisture.", "failure_modes": ["dust makes it look darker"]},
+        "comparator": {"name": "LM393 comparator", "description": "Compares the light level with the trimmer and switches the digital output.", "failure_modes": ["chatter when light is near the threshold"]},
+        "trimmer": {"name": "Threshold trimmer", "description": "Sets the light level at which the output switches.", "failure_modes": ["moved by accident"]},
+        "leds": {"name": "Indicator LEDs", "description": "Power and switched output. Useful for setting the trimmer.", "failure_modes": ["none that affect readings"]},
+        "passives": {"name": "Divider and pull-up", "description": "GPIO39 has no internal pull-up, so the module must provide one.", "failure_modes": ["missing pull-up leaves the pin floating"]},
+        "header": {"name": "4-pin header", "description": "VCC, GND, DO and AO.", "failure_modes": ["loose jumper wire"]}
+      }
+    },
+    {
+      "id": "a3144", "name": "Speed sensor", "part": "A3144 Hall switch and magnet disc", "bus": "Digital pulse, interrupt",
+      "role": "Gives one pulse each time the magnet passes. Drives the speed of the 3D motor and conveyor.",
+      "questions": ["Why does the speed jump in steps of 30 rpm?", "Can it run from a 3.3 V supply?", "Why does the speed read zero?"],
+      "pins": [["OUT", "GPIO27 placeholder"], ["VCC", "4.5 V or more (5 V)"], ["GND", "GND"], ["Pull-up", "from OUT to 3.3 V"]],
+      "channels": ["rpm"], "capability": "rpm",
+      "specs": [["Supply", "4.5 to 24 V"], ["Switches on at", "70 to 350 gauss"], ["Output", "open collector, 25 mA"], ["Speed step", "30 rpm (1 magnet, 2 s window)"]],
+      "design_checks": [
+        {"title": "3.3 V is below the rated supply", "detail": "Supply the sensor from 5 V and pull the output up to 3.3 V only.", "ref": "a3144/supply-and-pull-up"},
+        {"title": "Speed resolution is 30 rpm", "detail": "With one magnet and a 2 s window each pulse is worth 30 rpm. Add magnets for finer steps.", "ref": "a3144/speed-resolution"}
+      ],
+      "parts": {
+        "target": {"name": "Target disc", "description": "Turns with the shaft and carries the magnet. Conceptual: your mounting may differ.", "failure_modes": ["slipping on the shaft", "imbalance"]},
+        "shaft": {"name": "Shaft", "description": "The shaft whose speed is measured.", "failure_modes": ["run-out changes the air gap"]},
+        "magnet": {"name": "Magnet", "description": "One pulse per turn. The south pole must face the marked side of the sensor.", "failure_modes": ["wrong pole facing the sensor", "detached magnet"]},
+        "hall_ic": {"name": "A3144 Hall switch", "description": "Pulls its output low while the field is strong enough. The marked face is the sensitive one.", "failure_modes": ["air gap too large", "supply below 4.5 V"]},
+        "leads": {"name": "Leads", "description": "Supply, ground, output, seen from the marked face.", "failure_modes": ["swapped supply and ground"]},
+        "pcb": {"name": "Carrier board", "description": "Holds the sensor at a fixed distance from the disc.", "failure_modes": ["vibration changes the air gap"]},
+        "pullup": {"name": "Pull-up resistor", "description": "Makes the output high when no magnet is present. Connect it to 3.3 V, not 5 V.", "failure_modes": ["missing: no pulses", "tied to 5 V: over-voltage on the pin"]},
+        "header": {"name": "3-pin header", "description": "5 V, GND and OUT.", "failure_modes": ["loose jumper wire"]}
+      }
+    },
+    {
+      "id": "tfluna", "name": "Distance sensor", "part": "TF-Luna LiDAR", "bus": "UART, 115200 baud",
+      "role": "Measures the distance to whatever it points at.",
+      "questions": ["Can it measure vibration?", "Why are readings rejected?", "Why is there no distance?"],
+      "pins": [["TX", "GPIO16 placeholder"], ["RX", "GPIO17 placeholder"], ["5V", "5 V"], ["Pin 5", "leave unconnected for UART"]],
+      "channels": ["lidar_distance_cm"], "capability": "lidar",
+      "specs": [["Range", "0.2 to 8 m (90 % reflective target)"], ["Accuracy", "±6 cm up to 3 m"], ["Light source", "850 nm VCSEL, laser class 1"], ["Size", "35 x 21.25 x 12.5 mm"]],
+      "design_checks": [
+        {"title": "Too coarse for vibration", "detail": "1 cm steps and ±6 cm accuracy cannot show motor movement.", "ref": "tfluna/what-it-can-and-cannot-measure"}
+      ],
+      "parts": {
+        "housing": {"name": "Front housing", "description": "Holds both lenses in line. Keep 20 cm of free space in front.", "failure_modes": ["knocked out of alignment"]},
+        "tx_lens": {"name": "Transmit lens", "description": "Shapes the infrared light into a narrow beam.", "failure_modes": ["dust or fingerprints weaken the signal"]},
+        "rx_lens": {"name": "Receive lens", "description": "Collects the reflected light.", "failure_modes": ["dust, condensation, scratches"]},
+        "barrel": {"name": "Optical barrels", "description": "Keep transmitted light from leaking straight into the receiver.", "failure_modes": ["internal reflections"]},
+        "emitter": {"name": "VCSEL emitter", "description": "850 nm laser diode. Invisible to the eye, laser class 1.", "failure_modes": ["ageing", "supply dips"]},
+        "detector": {"name": "Receiver", "description": "Measures the delay of the returning light.", "failure_modes": ["saturation in direct sunlight or from mirrors"]},
+        "pcb": {"name": "Main board", "description": "Carries the emitter, receiver and processor.", "failure_modes": ["over-voltage above 5.2 V"]},
+        "processor": {"name": "Signal processor", "description": "Turns the delay into centimetres and sends 9-byte frames.", "failure_modes": ["left in I2C mode by the wiring of pin 5"]},
+        "connector": {"name": "6-pin connector", "description": "1.25 mm pitch: supply, data, ground and mode.", "failure_modes": ["crossed TX and RX", "loose crimp"]},
+        "cover": {"name": "Rear cover", "description": "Closes the housing.", "failure_modes": ["loose screws"]}
+      }
+    },
+    {
+      "id": "buzzer", "name": "Buzzer", "part": "Active buzzer module", "bus": "Digital output",
+      "role": "Sounds a short alert on command from the backend. The only output of the node.",
+      "questions": ["Why is there no sound?", "It sounds continuously after start-up, why?", "Can it be used as a safety alarm?"],
+      "pins": [["I/O", "GPIO25 placeholder"], ["VCC", "3.3 V or 5 V, see module"], ["GND", "GND"]],
+      "channels": [], "capability": "buzzer",
+      "specs": [["Alert length", "50 to 2000 ms, limited twice"], ["Drive", "on/off, internal oscillator"], ["Active level", "HIGH = on (unverified)"], ["Case", "12 x 9.5 mm nominal"]],
+      "design_checks": [
+        {"title": "Active level is not verified", "detail": "Many modules sound when the pin is LOW. The firmware assumes HIGH.", "ref": "buzzer/active-level"},
+        {"title": "Not a safety alarm", "detail": "It signals simulated demo events and has no supervision.", "ref": "buzzer/safety-limits"}
+      ],
+      "parts": {
+        "pcb": {"name": "Module board", "description": "Carries the buzzer and its driver transistor.", "failure_modes": ["contamination"]},
+        "driver": {"name": "Oscillator board", "description": "Makes the tone inside the case, so the node only switches power.", "failure_modes": ["over-voltage"]},
+        "coil": {"name": "Coil and magnet", "description": "Pulls the diaphragm at the tone frequency.", "failure_modes": ["open coil"]},
+        "diaphragm": {"name": "Steel diaphragm", "description": "Vibrates and makes the sound.", "failure_modes": ["dirt or a dent makes it quiet"]},
+        "case": {"name": "Case with sound hole", "description": "Resonant chamber that makes the tone louder.", "failure_modes": ["blocked hole", "protective sticker left on"]},
+        "transistor": {"name": "Driver transistor", "description": "Carries the buzzer current so the pin does not have to.", "failure_modes": ["always on or always off when shorted or open"]},
+        "passives": {"name": "Base resistors", "description": "Limit the current from the pin.", "failure_modes": ["wrong value"]},
+        "header": {"name": "3-pin header", "description": "I/O, VCC and GND.", "failure_modes": ["loose jumper wire"]}
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, Header, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,8 +20,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).parent))
+from agents import DeviceAgents                         # noqa: E402
 from device import available_ports                      # noqa: E402
 from engine import WORK_ORDER_FLOW, Engine, EngineError  # noqa: E402
+from machines import MachineAgents                     # noqa: E402
 from security import AuthError, Security                # noqa: E402
 from settings import PM_DIR, ROOT, ensure_env_file, load_settings   # noqa: E402
 from simulation import SCENARIOS                        # noqa: E402
@@ -64,6 +66,20 @@ class WorkOrderNew(BaseModel):
 class WorkOrderUpdate(BaseModel):
     state: Optional[str] = Field(None, max_length=40)
     note: Optional[str] = Field(None, max_length=2000)
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class AgentQuestion(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)
+    history: list[ChatTurn] = Field([], max_length=12)
+
+
+class MachineQuestion(AgentQuestion):
+    part: Optional[str] = Field(None, max_length=60)
 
 
 class Notifications(BaseModel):
@@ -111,6 +127,8 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     store = Store(settings.data_dir / "nexus.sqlite3")
     engine = Engine(settings, store, link, raw_export_dir, replay_file)
+    agents = DeviceAgents(engine)
+    machine_agents = MachineAgents(agents)
     security = Security(settings)
     clients = set()
 
@@ -137,7 +155,7 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         engine.link.disconnect()
 
     app = FastAPI(title="NEXUS Industrial Intelligence", lifespan=lifespan)
-    app.state.engine, app.state.store = engine, store
+    app.state.engine, app.state.store, app.state.agents, app.state.machine_agents = engine, store, agents, machine_agents
 
     @app.middleware("http")
     async def remember_client(request, call_next):
@@ -174,6 +192,10 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
                 return "local user"              # no sign-in needed in open demo or local mode
         security.require(identity, role)
         return identity["user"]
+
+    def may_spend(authorization):
+        """Answers of a language model cost money: on an open deployment only people who signed in get them."""
+        return CLIENT.get() in LOOPBACK or security.identify(authorization)["role"] != "viewer"
 
     # ---- auth -----------------------------------------------------------------
     @app.post("/api/auth/login")
@@ -391,6 +413,27 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         engine.event(engine.real_id, "SETTINGS", "INFO", "OPERATOR", "Operating limits changed", f"by {user}")
         return cleaned
 
+    # ---- device and machine agents ----------------------------------------------
+    @app.get("/api/devices")
+    def devices():
+        return agents.overview()
+
+    @app.post("/api/devices/{device_id}/agent")
+    def ask_agent(device_id: str, body: AgentQuestion, authorization: Optional[str] = Header(None)):
+        """One question to the agent of one device. Changes nothing; work orders are only proposed."""
+        who(authorization, "operator")
+        return agents.ask(device_id, body.question, [t.model_dump() for t in body.history], paid=may_spend(authorization))
+
+    @app.get("/api/machines")
+    def machines():
+        return machine_agents.overview()
+
+    @app.post("/api/machines/{asset_id}/agent")
+    def ask_machine_agent(asset_id: str, body: MachineQuestion, authorization: Optional[str] = Header(None)):
+        """One question to the agent of one machine, about the whole machine or one part. Changes nothing."""
+        who(authorization, "operator")
+        return machine_agents.ask(asset_id, body.question, [t.model_dump() for t in body.history], body.part, paid=may_spend(authorization))
+
     # ---- analysis (predictive_maintenance bridge) --------------------------
     @app.get("/api/analysis/sessions")
     def analysis_sessions():
@@ -448,7 +491,8 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         return analysis.api_demo_scenarios()
 
     @app.post("/api/analysis/demo/generate")
-    def analysis_demo_generate(body: DemoRequest):
+    def analysis_demo_generate(body: DemoRequest, authorization: Optional[str] = Header(None)):
+        who(authorization, "operator")
         try:
             return analysis.api_generate_demo(body.scenario, body.duration_s, body.seed)
         except Exception as err:
@@ -497,8 +541,9 @@ def create_app(settings=None, link=None, run_loop=True, raw_export_dir=None, rep
         def spa(path: str):
             if path.startswith(("api/", "ws")):
                 return JSONResponse({"detail": "Not found"}, status_code=404)
-            file = DIST / path
-            return FileResponse(file if path and file.is_file() else DIST / "index.html")
+            file = (DIST / path).resolve()           # an encoded ../ must not reach files outside the web app
+            inside = file.is_relative_to(DIST.resolve()) and file.is_file()
+            return FileResponse(file if inside else DIST / "index.html")
 
     return app
 

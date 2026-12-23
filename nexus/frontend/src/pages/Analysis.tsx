@@ -21,13 +21,13 @@ type Tab = 'sessions' | 'detection' | 'quality' | 'vibration' | 'models' | 'comp
 function SessionList({ sessions, active, onSelect }: { sessions: Session[]; active: string; onSelect: (f: string) => void }) {
   if (!sessions.length) return <Empty icon="inbox" title="No saved sessions">Record a session from the ESP32 or generate a synthetic demo.</Empty>
   return (
-    <div className="table-scroll">
-      <table>
+    <div className="scroll-x">
+      <table className="table">
         <thead><tr><th>Session</th><th>Source</th><th>Samples</th><th>Start</th><th>Sensors</th></tr></thead>
         <tbody>
           {sessions.map((s) => (
             <tr key={s.file} className={s.file === active ? 'active-row' : ''} onClick={() => onSelect(s.file)} style={{ cursor: 'pointer' }}>
-              <td className="mono">{s.session_id}</td>
+              <td><button className="btn ghost sm mono" aria-label={`Open session ${s.session_id}`}>{s.session_id}</button></td>
               <td><span className={`chip sm ${s.data_source === 'real_hardware' ? 'real' : s.data_source === 'synthetic_demo' ? 'sim' : ''}`}>{s.data_source}</span></td>
               <td>{s.samples}</td>
               <td className="small">{s.start?.slice(0, 19)}</td>
@@ -61,16 +61,16 @@ function DetectionView({ file }: { file: string }) {
 
   return (
     <div className="stack">
-      <div className="row gap" style={{ flexWrap: 'wrap' }}>
-        <div className="stat-card"><div className="stat-value">{d.alert_count}</div><div className="stat-label">Alerts raised</div></div>
-        <div className="stat-card"><div className="stat-value">{d.alert_summary?.threshold ?? 0}</div><div className="stat-label">Threshold</div></div>
-        <div className="stat-card"><div className="stat-value">{d.alert_summary?.statistical ?? 0}</div><div className="stat-label">Statistical</div></div>
-        <div className="stat-card"><div className="stat-value">{d.alert_summary?.ai_model ?? 0}</div><div className="stat-label">AI Model</div></div>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <div className="stat plain"><div className="value">{d.alert_count}</div><div className="hint">Alerts raised</div></div>
+        <div className="stat plain"><div className="value">{d.alert_summary?.threshold ?? 0}</div><div className="hint">Threshold</div></div>
+        <div className="stat plain"><div className="value">{d.alert_summary?.statistical ?? 0}</div><div className="hint">Statistical</div></div>
+        <div className="stat plain"><div className="value">{d.alert_summary?.ai_model ?? 0}</div><div className="hint">AI Model</div></div>
       </div>
 
       {d.notes?.length > 0 && <Note>{d.notes.map((n: string, i: number) => <div key={i}>• {n}</div>)}</Note>}
 
-      <div className="row gap" style={{ alignItems: 'center' }}>
+      <div className="row" style={{ alignItems: 'center' }}>
         <label className="small">AI Model:</label>
         <select className="input" style={{ maxWidth: 300 }} value={model} onChange={(e) => setModel(e.target.value)}>
           <option value="">None</option>
@@ -89,8 +89,8 @@ function DetectionView({ file }: { file: string }) {
 
       {d.alerts?.length > 0 && (
         <Panel title="Alert Details">
-          <div className="table-scroll">
-            <table>
+          <div className="scroll-x">
+            <table className="table">
               <thead><tr><th>Time</th><th>Type</th><th>Signal</th><th>Severity</th><th>Explanation</th></tr></thead>
               <tbody>
                 {d.alerts.slice(0, 100).map((a: AlertRow, i: number) => (
@@ -123,8 +123,8 @@ function QualityView({ file }: { file: string }) {
       <Note>These checks describe the <b>data</b>, not the motor. A problem here points to a sensor, wiring, or communication issue.</Note>
 
       <Panel title="Sensor Status">
-        <div className="table-scroll">
-          <table>
+        <div className="scroll-x">
+          <table className="table">
             <thead><tr><th>Sensor</th><th>Status</th><th>Valid</th><th>Missing</th><th>Out of range</th><th>Sentinel</th><th>Frozen</th><th>Jumps</th></tr></thead>
             <tbody>
               {(d.quality as QualityRow[]).map((q) => (
@@ -140,17 +140,17 @@ function QualityView({ file }: { file: string }) {
       </Panel>
 
       <Panel title="Sampling Quality">
-        <div className="row gap" style={{ flexWrap: 'wrap' }}>
-          <div className="stat-card"><div className="stat-value">{d.timing?.samples}</div><div className="stat-label">Samples</div></div>
-          <div className="stat-card"><div className="stat-value">{fmtNum(d.timing?.median_interval_s, 's')}</div><div className="stat-label">Median interval</div></div>
-          <div className="stat-card"><div className="stat-value">{fmtNum(d.timing?.approx_sample_rate_hz, 'Hz')}</div><div className="stat-label">Sample rate</div></div>
-          <div className="stat-card"><div className="stat-value">{d.timing?.gaps ?? '–'}</div><div className="stat-label">Gaps</div></div>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <div className="stat plain"><div className="value">{d.timing?.samples}</div><div className="hint">Samples</div></div>
+          <div className="stat plain"><div className="value">{fmtNum(d.timing?.median_interval_s, 's')}</div><div className="hint">Median interval</div></div>
+          <div className="stat plain"><div className="value">{fmtNum(d.timing?.approx_sample_rate_hz, 'Hz')}</div><div className="hint">Sample rate</div></div>
+          <div className="stat plain"><div className="value">{d.timing?.gaps ?? '–'}</div><div className="hint">Gaps</div></div>
         </div>
       </Panel>
 
       <Panel title="Statistics (valid readings only)">
-        <div className="table-scroll">
-          <table>
+        <div className="scroll-x">
+          <table className="table">
             <thead><tr><th>Sensor</th><th>Min</th><th>Max</th><th>Mean</th><th>Median</th><th>Std</th></tr></thead>
             <tbody>
               {(d.statistics as any[]).map((s) => (
@@ -194,8 +194,8 @@ function VibrationView({ file }: { file: string }) {
       </Panel>
 
       <Panel title="Burst Summary">
-        <div className="table-scroll">
-          <table>
+        <div className="scroll-x">
+          <table className="table">
             <thead><tr><th>Burst</th><th>Time</th><th>RMS Total</th><th>Peak</th><th>Crest Factor</th></tr></thead>
             <tbody>
               {d.bursts.slice(-20).reverse().map((b: BurstRow) => (
@@ -208,11 +208,11 @@ function VibrationView({ file }: { file: string }) {
 
       {d.fft && (
         <Panel title={`Frequency Spectrum — Burst ${d.fft.burst_id}`}>
-          <div className="row gap" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
-            <div className="stat-card sm"><div className="stat-value">{fmtNum(d.fft.sample_rate_hz, 'Hz')}</div><div className="stat-label">Sample rate</div></div>
-            <div className="stat-card sm"><div className="stat-value">{fmtNum(d.fft.resolution_hz, 'Hz')}</div><div className="stat-label">Resolution</div></div>
-            <div className="stat-card sm"><div className="stat-value">{fmtNum(d.fft.nyquist_hz, 'Hz')}</div><div className="stat-label">Nyquist</div></div>
-            <div className="stat-card sm"><div className="stat-value">{d.fft.dominant_hz !== null ? fmtNum(d.fft.dominant_hz, 'Hz') : 'none clear'}</div><div className="stat-label">Dominant</div></div>
+          <div className="row" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
+            <div className="stat plain"><div className="value">{fmtNum(d.fft.sample_rate_hz, 'Hz')}</div><div className="hint">Sample rate</div></div>
+            <div className="stat plain"><div className="value">{fmtNum(d.fft.resolution_hz, 'Hz')}</div><div className="hint">Resolution</div></div>
+            <div className="stat plain"><div className="value">{fmtNum(d.fft.nyquist_hz, 'Hz')}</div><div className="hint">Nyquist</div></div>
+            <div className="stat plain"><div className="value">{d.fft.dominant_hz !== null ? fmtNum(d.fft.dominant_hz, 'Hz') : 'none clear'}</div><div className="hint">Dominant</div></div>
           </div>
           <LineChart series={fftSeries} unit="g" height={220} xLabel="seconds" />
           <p className="small muted">Hann window, mean removed. A peak does not by itself indicate a bearing or gear fault.</p>
@@ -231,10 +231,10 @@ function ModelsView() {
   return (
     <div className="stack">
       <Note>Train only on data you believe shows healthy operation, covering start-up and the speeds and loads you will monitor.</Note>
-      {models.length === 0 && <Empty icon="target" title="No trained models">Use the "Train" button on a session to create one.</Empty>}
+      {models.length === 0 && <Empty icon="target" title="No trained models">Open a session in Anomaly Detection and press "Train AI model". It needs at least 20 minutes of data.</Empty>}
       {models.map((m) => (
-        <div key={m.model_version} className="card">
-          <div className="row gap"><b className="mono">{m.model_version}</b><span className={`chip sm ${m.data_source === 'synthetic_demo' ? 'sim' : 'real'}`}>{m.data_source}</span></div>
+        <div key={m.model_version} className="panel panel-body">
+          <div className="row"><b className="mono">{m.model_version}</b><span className={`chip sm ${m.data_source === 'synthetic_demo' ? 'sim' : 'real'}`}>{m.data_source}</span></div>
           <div className="small muted">Trained {m.trained_at?.slice(0, 19)} · {m.n_windows} windows · threshold {fmtNum(m.threshold)}</div>
           {m.warnings?.map((w, i) => <div key={i} className="small warn-text">⚠ {w}</div>)}
         </div>
@@ -252,7 +252,7 @@ function CompareView({ sessions }: { sessions: Session[] }) {
 
   return (
     <div className="stack">
-      <div className="row gap">
+      <div className="row">
         <label className="field" style={{ flex: 1 }}>Session A
           <select className="input" value={fileA} onChange={(e) => setFileA(e.target.value)}>
             <option value="">Select…</option>
@@ -271,8 +271,8 @@ function CompareView({ sessions }: { sessions: Session[] }) {
       {data && (
         <>
           {(data as any).warnings?.map((w: string, i: number) => <Note key={i} kind="warn">⚠ {w}</Note>)}
-          <div className="table-scroll">
-            <table>
+          <div className="scroll-x">
+            <table className="table">
               <thead><tr><th>Sensor</th><th>Unit</th><th>Median A</th><th>Median B</th><th>Change</th><th>Std A</th><th>Std B</th></tr></thead>
               <tbody>
                 {((data as any).comparison as CompareRow[]).map((r) => (
@@ -298,6 +298,8 @@ export default function Analysis() {
   const [selectedFile, setSelectedFile] = useState('')
   const { data: sessionsRaw, reload: reloadSessions } = useFetch(() => api('/analysis/sessions'), [])
   const sessions = (sessionsRaw as Session[]) || []
+  const { data: scenarios } = useFetch(() => api('/analysis/demo/scenarios') as Promise<{ id: string; description: string }[]>, [])
+  const [scenario, setScenario] = useState('stable_baseline')
   const [generating, setGenerating] = useState(false)
   const [training, setTraining] = useState(false)
 
@@ -305,7 +307,7 @@ export default function Analysis() {
 
   const generateDemo = async () => {
     setGenerating(true)
-    const result = await act(() => api('/analysis/demo/generate', { method: 'POST', body: { scenario: 'increasing_vibration', duration_s: 900, seed: 42 } }), 'Demo session generated')
+    const result = await act(() => api('/analysis/demo/generate', { method: 'POST', body: { scenario, duration_s: 1800, seed: 42 } }), 'Demo session generated')
     setGenerating(false)
     if (result) reloadSessions()
   }
@@ -318,13 +320,10 @@ export default function Analysis() {
   }
 
   return (
-    <div className="analysis-page stack">
-      <div className="page-header">
-        <h1><Icon name="search" /> Analysis Hub</h1>
-        <p className="muted">Deep offline analysis from recorded or synthetic sessions — anomaly detection, FFT, model training, data quality.</p>
-      </div>
+    <div className="page">
+      <div className="page-head"><div className="grow"><h1>Analysis hub</h1><p>Deep offline analysis from recorded or synthetic sessions — anomaly detection, FFT, model training, data quality.</p></div></div>
 
-      <div className="analysis-tabs">
+      <div>
         <Seg value={tab} onChange={setTab as any} label="Analysis view" options={[
           ['sessions', 'Sessions'], ['detection', 'Anomaly Detection'], ['quality', 'Data Quality'],
           ['vibration', 'Vibration FFT'], ['models', 'AI Models'], ['compare', 'Compare'],
@@ -333,12 +332,11 @@ export default function Analysis() {
 
       {/* Active session bar */}
       {selected && tab !== 'sessions' && tab !== 'models' && tab !== 'compare' && (
-        <div className="active-session-bar">
-          <Icon name="target" />
+        <div className="row">
           <span className="mono">{selected.session_id}</span>
           <span className={`chip sm ${selected.data_source === 'real_hardware' ? 'real' : 'sim'}`}>{selected.data_source}</span>
           <span className="small muted">{selected.samples} samples</span>
-          <span className="spacer" />
+          <span className="grow" />
           <button className="btn sm ghost" onClick={() => setTab('sessions')}>Change session</button>
           {tab === 'detection' && <button className="btn sm primary" disabled={training} onClick={trainModel}>{training ? 'Training…' : 'Train AI model'}</button>}
           <a className="btn sm ghost" href={`${BACKEND_URL}/api/analysis/report/${encodeURIComponent(selectedFile)}`} download><Icon name="download" /> Report</a>
@@ -347,7 +345,10 @@ export default function Analysis() {
 
       {tab === 'sessions' && (
         <div className="stack">
-          <div className="row gap">
+          <div className="row">
+            <select className="input" style={{ width: 'auto', maxWidth: '100%' }} aria-label="Kind of demo session" value={scenario} onChange={(e) => setScenario(e.target.value)}>
+              {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id.replace(/_/g, ' ')}: {s.description}</option>)}
+            </select>
             <button className="btn primary" disabled={generating} onClick={generateDemo}>{generating ? 'Generating…' : 'Generate demo session'}</button>
             <button className="btn ghost" onClick={reloadSessions}><Icon name="reset" /> Refresh</button>
           </div>

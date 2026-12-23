@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { getAssembly } from './assemblies'
-import { MatKey, disposeMaterial, makeMaterial } from './materials'
+import { disposeMaterial, makeMaterial } from './materials'
 
 const cache = new Map<string, string>()
 const DIR = new THREE.Vector3(0.62, 0.45, 0.7).normalize()
@@ -39,12 +39,12 @@ function renderAll(types: { type: string; drive?: any }[]) {
   for (const { type, drive } of types) {
     if (cache.has(`asset:${type}`)) continue
     const asm = getAssembly(type, drive)
-    const mats: Partial<Record<MatKey, THREE.MeshStandardMaterial>> = {}
+    const mats: Record<string, THREE.MeshStandardMaterial> = {}
     const groups = asm.parts.map((p) => {
       const g = new THREE.Group()
       g.position.set(...p.pos)
       for (const md of p.meshes) {
-        const mesh = new THREE.Mesh(md.geo, (mats[md.mat] ||= makeMaterial(md.mat, type)))
+        const mesh = new THREE.Mesh(md.geo, (mats[md.map?.id || md.mat] ||= makeMaterial(md.mat, type, md.map?.make())))
         if (md.pivot) mesh.position.set(...md.pivot)
         g.add(mesh)
       }
@@ -59,7 +59,7 @@ function renderAll(types: { type: string; drive?: any }[]) {
       shoot(`part:${type}:${p.id}`, p.box.clone().translate(new THREE.Vector3(...p.pos)))
     })
     groups.forEach((g) => holder.remove(g))
-    Object.values(mats).forEach((m) => m && disposeMaterial(m))
+    Object.values(mats).forEach(disposeMaterial)
   }
   env.dispose()
   pmrem.dispose()

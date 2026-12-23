@@ -1,0 +1,79 @@
+{
+  "_note": "Clickable parts of each machine type: 3D part id -> component library entry and display name. Matches frontend/src/three/assemblies.ts; a test checks it. Every component has its own documents in knowledge/components/<component>.md.",
+  "motor": {
+    "base": {"component": "base", "name": "Mounting feet / base"},
+    "housing": {"component": "housing", "name": "Housing"},
+    "stator": {"component": "stator", "name": "Stator"},
+    "rotor": {"component": "rotor", "name": "Rotor"},
+    "shaft": {"component": "shaft", "name": "Shaft"},
+    "bearing_de": {"component": "bearing_de", "name": "Bearing (drive end)"},
+    "bearing_nde": {"component": "bearing_nde", "name": "Bearing (non-drive end)"},
+    "end_shield_de": {"component": "end_shield", "name": "End shield (drive end)"},
+    "end_shield_nde": {"component": "end_shield", "name": "End shield (non-drive end)"},
+    "cooling_fan": {"component": "cooling_fan", "name": "Cooling fan"},
+    "fan_cowl": {"component": "fan_cowl", "name": "Fan cowl"},
+    "terminal_box": {"component": "terminal_box", "name": "Terminal box"},
+    "coupling": {"component": "coupling", "name": "Coupling"}
+  },
+  "cooling_fan": {
+    "stand": {"component": "stand", "name": "Mounting stand"},
+    "casing": {"component": "casing", "name": "Outer housing"},
+    "motor": {"component": "motor", "name": "Drive motor and mounting arms"},
+    "bearing_de": {"component": "bearing_de", "name": "Bearing (drive end)"},
+    "shaft": {"component": "shaft", "name": "Motor shaft"},
+    "hub": {"component": "hub", "name": "Fan hub"},
+    "blades": {"component": "blades", "name": "Fan blades"},
+    "grille": {"component": "grille", "name": "Protective grille"}
+  },
+  "pump": {
+    "base": {"component": "base", "name": "Baseplate"},
+    "motor": {"component": "motor", "name": "Drive motor"},
+    "coupling": {"component": "coupling", "name": "Coupling"},
+    "bearing_housing": {"component": "bearing_housing", "name": "Bearing housing"},
+    "shaft": {"component": "shaft", "name": "Pump shaft"},
+    "seal": {"component": "seal", "name": "Mechanical seal"},
+    "back_plate": {"component": "back_plate", "name": "Back plate"},
+    "impeller": {"component": "impeller", "name": "Impeller"},
+    "volute": {"component": "volute", "name": "Volute casing"},
+    "flange_in": {"component": "flange_in", "name": "Suction flange"},
+    "flange_out": {"component": "flange_out", "name": "Discharge flange"}
+  },
+  "compressor": {
+    "tank": {"component": "tank", "name": "Air receiver"},
+    "feet": {"component": "base", "name": "Tank feet"},
+    "crankcase": {"component": "crankcase", "name": "Crankcase"},
+    "crankshaft": {"component": "crankshaft", "name": "Crankshaft"},
+    "connecting_rod": {"component": "connecting_rod", "name": "Connecting rod"},
+    "piston": {"component": "piston", "name": "Piston"},
+    "cylinder": {"component": "cylinder", "name": "Cylinder"},
+    "cylinder_head": {"component": "cylinder_head", "name": "Cylinder and head"},
+    "intake_filter": {"component": "intake_filter", "name": "Intake filter"},
+    "bearing_de": {"component": "bearing_de", "name": "Main bearing"},
+    "flywheel": {"component": "flywheel", "name": "Flywheel pulley"},
+    "motor_pulley": {"component": "motor_pulley", "name": "Motor pulley"},
+    "vbelt": {"component": "vbelt", "name": "V-belt"},
+    "motor": {"component": "motor", "name": "Drive motor"}
+  },
+  "gearbox": {
+    "housing_lower": {"component": "housing_lower", "name": "Gear case"},
+    "housing_cover": {"component": "housing_cover", "name": "Gear case cover"},
+    "input_shaft": {"component": "input_shaft", "name": "Input shaft"},
+    "pinion": {"component": "pinion", "name": "Pinion"},
+    "output_shaft": {"component": "output_shaft", "name": "Output shaft"},
+    "wheel": {"component": "wheel", "name": "Gear wheel"},
+    "bearing_de": {"component": "bearing_de", "name": "Output bearing (drive end)"},
+    "bearing_nde": {"component": "bearing_nde", "name": "Output bearing (non-drive end)"},
+    "bearing_in_a": {"component": "bearing_input", "name": "Input bearing (outer)"},
+    "bearing_in_b": {"component": "bearing_input", "name": "Input bearing (inner)"}
+  },
+  "conveyor": {
+    "legs": {"component": "legs", "name": "Support legs"},
+    "frame": {"component": "frame", "name": "Side frames"},
+    "drive_drum": {"component": "drive_drum", "name": "Drive drum"},
+    "tail_drum": {"component": "tail_drum", "name": "Tail drum"},
+    "carry_idlers": {"component": "rollers", "name": "Carrying idlers"},
+    "return_idlers": {"component": "return_idlers", "name": "Return idlers"},
+    "belt": {"component": "belt", "name": "Belt"},
+    "side_guides": {"component": "side_guides", "name": "Side guides"}
+  }
+}

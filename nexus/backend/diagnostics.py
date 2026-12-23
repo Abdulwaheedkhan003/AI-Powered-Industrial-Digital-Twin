@@ -208,6 +208,12 @@ def diagnose(asset, channels, history, baselines, freshness, scenario=None, now=
             if ch["kind"] not in observed or abs(change) > abs(observed[ch["kind"]][1]):
                 observed[ch["kind"]] = (direction, change, ch["label"])
 
+    if not observed:
+        result.update(status="INSUFFICIENT DATA",
+                      observation="There is no baseline yet, so no signal could be compared. No conclusion is drawn.",
+                      localisation="Not attempted.", recommended_next_steps=["Let the machine run normally until a baseline exists, then try again."])
+        return result
+
     deviations = {kind: obs for kind, obs in observed.items() if obs[0] in ("up", "down")}
     if not deviations:
         result.update(status="NO ANOMALY DETECTED",
@@ -217,6 +223,8 @@ def diagnose(asset, channels, history, baselines, freshness, scenario=None, now=
 
     for h in HYPOTHESES:
         kind, need = h["requires"]
+        if kind == "current" and not any(ch.get("kind") == "current" for ch in channels):
+            kind = "load"                              # a machine without a current sensor shows overload in its load signal
         if observed.get(kind, ("",))[0] != need:
             continue
         supporting, contradicting, missing = [], [], []

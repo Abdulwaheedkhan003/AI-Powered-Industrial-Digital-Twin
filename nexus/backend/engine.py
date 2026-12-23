@@ -141,8 +141,9 @@ class Engine:
             for s in samples:
                 quality = [f"{name}:invalid" for name in s["invalid"]] + (["line:incomplete"] if s["problems"] else [])
                 values = {k: v for k, v in s["values"].items() if v is not None}
-                if self.generated:                 # real data takes over from generated data: new baseline
+                if self.generated:                 # real data takes over from generated data: new baseline, no leftovers
                     self._new_baseline(self.real_id)
+                    self.state[self.real_id].update(values={}, sensor_status={})
                 self.generated, self.last_device_ts = False, s["ts"]
                 self._update(self.real_id, values, s["ts"], "REAL", quality, all_keys=s["values"].keys())
                 self._export_real(s)
@@ -437,7 +438,7 @@ class Engine:
                     "simulation_scenario_id": sim.scenario["scenario_id"] if sim and sim.scenario else None,
                     "generated": self.generated if asset_id == self.real_id else False}
             if a["type"] == "conveyor":
-                c = self.conveyor
+                c = dict(self.conveyor)           # the tick thread may change it while a request reads it
                 synced = c["smoothed_rpm"] is not None
                 item["conveyor"] = {
                     "sync": "SYNCHRONISED" if synced else "UNAVAILABLE",

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { beltTexture } from './geom'
 
 export type MatKey = 'paint' | 'paint2' | 'steel' | 'dark' | 'cast' | 'copper' | 'brass' | 'rubber' | 'yellow' | 'white' | 'belt' | 'vbelt' | 'crate'
+  | 'mask' | 'decal' | 'epoxy' | 'gold' | 'tin' | 'ceramic' | 'lens' | 'glass'          // electronics
 
 /** Main and secondary paint colour per machine type. */
 export const PAINT: Record<string, [string, string]> = {
@@ -28,9 +29,18 @@ const BASE: Record<Exclude<MatKey, 'paint' | 'paint2'>, THREE.MeshStandardMateri
   belt: { color: '#ffffff', metalness: 0, roughness: 0.86 },
   vbelt: { color: '#ffffff', metalness: 0, roughness: 0.9 },
   crate: { color: '#b08a5c', metalness: 0, roughness: 0.85 },
+  mask: { color: '#ffffff', metalness: 0, roughness: 0.5 },          // solder mask and plastics: coloured per vertex
+  decal: { color: '#ffffff', metalness: 0, roughness: 0.5 },         // the same surface with a printed texture
+  epoxy: { color: '#17191c', metalness: 0, roughness: 0.62 },
+  gold: { color: '#e0b04a', metalness: 1, roughness: 0.28 },
+  tin: { color: '#d5dade', metalness: 1, roughness: 0.38 },
+  ceramic: { color: '#e9e5da', metalness: 0, roughness: 0.7 },
+  lens: { color: '#ffffff', metalness: 0, roughness: 0.18 },
+  glass: { color: '#7f9fc4', metalness: 0.1, roughness: 0.05, opacity: 0.45 },
 }
 
-export function makeMaterial(key: MatKey, type: string): THREE.MeshStandardMaterial {
+/** `map` is the printed surface of an electronic part; it is shared, so it is cloned like the belt texture. */
+export function makeMaterial(key: MatKey, type: string, map?: THREE.Texture): THREE.MeshStandardMaterial {
   const paint = PAINT[type] || PAINT.motor
   const params: THREE.MeshStandardMaterialParameters =
     key === 'paint' ? { color: paint[0], metalness: 0.35, roughness: 0.42 }
@@ -44,6 +54,9 @@ export function makeMaterial(key: MatKey, type: string): THREE.MeshStandardMater
     m.map = map
     m.side = THREE.DoubleSide
   }
+  if (map) { m.map = map.clone(); m.map.needsUpdate = true }
+  if (m.opacity < 1) { m.transparent = true; m.depthWrite = false }
+  m.userData.opacity = m.opacity
   return m
 }
 
