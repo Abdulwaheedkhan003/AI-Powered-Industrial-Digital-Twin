@@ -1,383 +1,354 @@
-<div align="center">
+# NEXUS: AI-Powered Industrial Digital Twin
 
-<img src="docs/assets/hero-banner.svg" alt="NEXUS Industrial Digital Twin" width="100%" />
+NEXUS is a live 3D copy of a small factory. It watches the machines, detects abnormal readings, explains the likely cause, and shows a technician which part to inspect.
 
-<br/>
+![Command Centre with the 3D plant floor](docs/assets/command_center_3d_twin.png)
 
-<img src="docs/assets/typing-status.svg" alt="System Status" width="100%" />
+> [!IMPORTANT]
+> **This is a proof of concept.** The software works and is tested, but the ESP32 sensor node has not been connected to it yet. Until it is, all readings are generated or simulated by software. They are not measurements of a real machine.
 
-<br/><br/>
+**Just want to run it?** Go to the [setup guide](#setup-guide). On Windows it takes one double-click.
 
-[![Specification](https://img.shields.io/badge/SPEC-DIN_EN_ISO_13373--1-202224?style=flat-square&labelColor=F6F4EE&color=FF5400)](#)
-[![Digital Twin](https://img.shields.io/badge/DIGITAL_TWIN-THREE.JS_v0.170_%2B_R3F-202224?style=flat-square&labelColor=F6F4EE&color=202224)](#)
-[![Edge Telemetry](https://img.shields.io/badge/EDGE-ESP32_TELEMETRY_%40_115200-202224?style=flat-square&labelColor=F6F4EE&color=202224)](#)
-[![Signal Sampling](https://img.shields.io/badge/VIBRATION-MPU6050_%40_500Hz_BURST-202224?style=flat-square&labelColor=F6F4EE&color=FF5400)](#)
-[![Anomaly Detection](https://img.shields.io/badge/AI-ISOLATION_FOREST_%2B_EXPLAINABLE_RULES-202224?style=flat-square&labelColor=F6F4EE&color=202224)](#)
-[![Test Suite](https://img.shields.io/badge/TESTS-203_PASSING-202224?style=flat-square&labelColor=F6F4EE&color=00875A)](#)
-[![License](https://img.shields.io/badge/LICENSE-MIT-202224?style=flat-square&labelColor=F6F4EE&color=6E737B)](#)
+## Contents
 
-</div>
+- [What it does](#what-it-does)
+- [How it works](#how-it-works)
+- [Machines and sensors](#machines-and-sensors)
+- [AI agents](#ai-agents)
+- [Setup guide](#setup-guide)
+- [Using the app](#using-the-app)
+- [Connecting the ESP32](#connecting-the-esp32)
+- [Tests and results](#tests-and-results)
+- [Project structure](#project-structure)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Limitations and next steps](#limitations-and-next-steps)
+- [License and credits](#license-and-credits)
 
----
-                                                       HARDWARE PROTOTYPE
-<img width="1599" height="899" alt="image" src="https://github.com/user-attachments/assets/f8b3b9b0-3e88-4a5c-9f2c-b225d67e5ef3" />
+## What it does
 
-## 1. Executive Summary
+| Feature | What you get |
+|---|---|
+| **3D plant** | A factory floor with moving machines. A machine with a fault glows red |
+| **Fault detection** | Readings are checked against limits and normal values, once per second |
+| **Explained diagnosis** | The likely cause, the evidence for and against it, other possible causes, and what to check first |
+| **Fault autopsy** | The machine opens in 3D and the suspected part is marked |
+| **3D devices** | Nine electronic devices, the ESP32 and the parts connected to it, with exploded views |
+| **AI agents** | One agent for each device and each machine. Agents answer from their own documents and cite them |
+| **Maintenance** | Work orders tracked from the first report to verified repair |
+| **Analytics workbench** | A separate dashboard for vibration spectra (FFT), data quality, anomaly detection and reports |
 
-**NEXUS** is an industrial-grade digital twin and predictive condition monitoring platform engineered for rotating machinery and electromechanical drive units. Built around an instrumented **ESP32 edge node** measuring multi-axial vibration, thermodynamic dissipation, and power consumption, the platform bridges physical machinery with an interactive **3D spatial plant model**. 
+![Fault autopsy of a pump with a simulated overload](docs/assets/fault_autopsy.jpg)
 
-Unlike conventional "black-box" monitoring dashboards, NEXUS emphasizes **signal integrity, transparent physical diagnostics, and deterministic maintenance workflows**. Telemetry is ingested without destructive zero-imputation, processed via 500 Hz windowed Fast Fourier Transform (FFT) analysis, scored using unsupervised Isolation Forest models combined with robust statistical baseline spreads, and automatically translated into component-level root-cause autopsies with closed-loop work order tracking.
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 ENGINEERING AUDIT TRAIL                                │
-│  • Edge Telemetry: 115200 Baud Deterministic Tab-Delimited Stream w/ Sequence Check    │
-│  • High-Frequency Dynamic Domain: 500 Hz Tri-Axial Acceleration Bursts (MPU-6050)      │
-│  • Diagnostic Engine: Deterministic Signal Bounds + Unsupervised Multivariate Anomaly  │
-│  • Spatial Visualization: React 19 + Three.js 3D Plant Model with Exploded Assemblies  │
-│  • Verification Status: 222 Automated Tests Passing                                    │
-└────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 2. System Architecture
-
-The system is partitioned into four decoupled layers: **Physical Edge Acquisition**, **Ingestion & Stream Validation**, **Deterministic Analytics & ML Scoring**, and the **Spatial Digital Twin & Command Interface**.
+## How it works
 
 ```mermaid
-flowchart TB
-    subgraph Edge ["LAYER 01 :: PHYSICAL INSTRUMENTATION & EDGE FIRMWARE"]
-        direction TB
-        HW["Test Rig DC Motor (12V)"] --> S1["MPU-6050 6-DoF Accelerometer (500 Hz)"]
-        HW --> S2["DS18B20 Digital Temp Sensor (1-Wire)"]
-        HW --> S3["ACS712-5A Current Sensor (Hall Effect)"]
-        HW --> S4["MQ-5 Combustible Gas / Thermal Sensor"]
-        HW --> S5["Optical LDR Comparator & Analog Lux"]
-        HW --> S6["TF-Luna LiDAR Distance Gauge"]
-        HW --> S7["A3144 Hall-Effect RPM Sensor"]
-
-        S1 & S2 & S3 & S4 & S5 & S6 & S7 --> FW["ESP32-WROOM Edge Node\n(Firmware v3.0 / v2.0 Ingestion)"]
-        FW -->|Serial Stream @ 115200 Baud\nTab-Delimited ASCII + Checksum| USB["USB-UART Virtual COM Link"]
-    end
-
-    subgraph Ingestion ["LAYER 02 :: INGESTION & DATA QUALITY ENGINE"]
-        direction TB
-        USB --> SR["Asynchronous Serial Reader (pyserial)"]
-        SR --> VP["Line Validator & Parser\n(Drop corrupt, omit missing, verify monotonic seq)"]
-        VP --> CSV["CSV High-Fidelity Audit Logger\n(data/raw/session_YYYYMMDD.csv)"]
-        VP --> MASK["Sensor Health & Outlier Filter\n(Range clamp, stuck-value detection, sampling jitter)"]
-    end
-
-    subgraph Processing ["LAYER 03 :: DSP, MACHINE LEARNING & DIAGNOSTICS"]
-        direction TB
-        MASK --> FFT["FFT Spectral Engine\n(RMS, Peak, Crest Factor, Kurtosis, Band Energy)"]
-        MASK --> STAT["Statistical Deviation Engine\n(Robust Median Absolute Deviation / Z-Score)"]
-        MASK --> IF["Unsupervised Isolation Forest\n(Multivariate Window Contamination Scorer)"]
-        
-        FFT & STAT & IF --> DIAG["Explainable Diagnostic Engine (diagnostics.py)\nPhysics-Based Fault Mapping & Severity Ranking"]
-        DIAG --> WO["Closed-Loop Work Order Dispatch\n(Open -> Acknowledged -> Repaired -> Verified)"]
-    end
-
-    subgraph Twin ["LAYER 04 :: SPATIAL TWIN & COMMAND INTERFACE"]
-        direction TB
-        DIAG --> WS["FastAPI Asynchronous Gateway & WebSockets (/ws)"]
-        WS --> STORE["SQLite Time-Series State Store\n(assets.json, audit log, events)"]
-        
-        WS <--> FE["React 19 + TypeScript + Vite Web Application\n• Command Center (/app/command)\n• 3D Spatial Plant Floor (/app/plant)\n• Interactive Exploded Assemblies (Three.js / R3F)\n• Analytical Workbench (Streamlit app.py)"]
-    end
+flowchart LR
+    A["Sensor node<br/>ESP32 and sensors"] --> C
+    B["Simulated machines"] --> C
+    C["Backend<br/>checks, detects, diagnoses"] --> D["Web app<br/>3D plant and maintenance"]
+    C <--> E["AI agents<br/>with their own documents"]
+    E --> D
+    C --> F["Storage<br/>SQLite and CSV"]
+    F --> G["Analytics workbench"]
+    D --> H["Technician decides"]
 ```
 
----
+1. **Collect.** Readings come from the ESP32 over USB, or from simulated machines.
+2. **Check.** Impossible or missing values are removed and reported. A missing value is never replaced with zero.
+3. **Detect.** Signals are compared with their limits and their normal values.
+4. **Diagnose.** The pattern of changes is matched against five causes: bearing wear, imbalance, reduced cooling, overload and reduced drive. These are readable rules, not a trained model.
+5. **Show.** The web app updates every second.
+6. **Decide.** A person reviews the result and creates any work order.
 
-## 3. Hardware Instrumentation & Pin Configuration
+| Part | Built with |
+|---|---|
+| Web app | React 19, TypeScript, Three.js, React Three Fiber, Vite |
+| Backend | Python, FastAPI, WebSocket, SQLite |
+| Analytics workbench | Streamlit, pandas, NumPy, scikit-learn |
+| Sensor node | ESP32, Arduino C++ |
 
-The physical rig incorporates industrial-equivalent sensing modalities mounted directly to the bearing housing, stator chassis, and shaft coupling of a geared DC machine.
+## Machines and sensors
 
-<div align="center">
+### Machines
 
-| Component | Sensor IC / Module | Bus / Interface | Nominal Pin (ESP32) | Measurement Range | Engineering Function |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tri-Axial IMU** | MPU-6050 | I²C (0x68) | SDA: `GPIO 21`<br/>SCL: `GPIO 22` | ±2g / 500 Hz burst | Captures high-frequency acceleration bursts (256 samples) for RMS, crest factor, and FFT spectral peak calculation. |
-| **Thermodynamic Monitor** | DS18B20 | 1-Wire Digital | Data: `GPIO 4` | −55 °C to +125 °C | Monitors bearing jacket and stator thermal rise. Disconnected sensor yields explicit omission (never zero). |
-| **Current Sensor** | ACS712-5A | Analog ADC | `GPIO 34` (ADC1) | 0.0 A to 5.0 A (185 mV/A) | Measures motor load fluctuations, locked-rotor spikes, and phase resistance anomalies. Averaged across 20 ADC reads. |
-| **Gas / Ambient Air** | MQ-5 | Analog ADC | `GPIO 36` (ADC1) | Indicative Counts | Detects thermal breakdown of insulation varnish, bearing grease combustion, or electrical arcing. |
-| **Optical Tachometer** | LDR Comparator | Digital Input | `GPIO 39` (Sensor VN) | 0 / 1 Logic | Verifies shaft optical interruptions and reflective optical gate timing. |
-| **Time-of-Flight LiDAR** | TF-Luna | UART Serial | RX: `GPIO 16`<br/>TX: `GPIO 17` | 20 cm to 800 cm | Precision clearance and shaft axial displacement monitoring (1 cm resolution). |
-| **Rotational Encoder** | A3144 Hall-Effect | Digital Interrupt | `GPIO 27` | 0 to 10,000 RPM | Magnetic pulse-per-revolution shaft speed tracking for 3D twin kinematic synchronization. |
-| **Acoustic Indicator** | Active Piezo Buzzer | Digital GPIO | `GPIO 25` | 85 dB @ 10 cm | Hardware annunciator with hardware-enforced 2-second timeout protection. |
+| ID | Machine | Where its values come from |
+|---|---|---|
+| `MOTOR-001` | Drive Motor M1 | ESP32 when connected, otherwise generated by software |
+| `CONV-001` | Transfer Conveyor C1 | Calculated from the speed of Drive Motor M1 |
+| `FAN-201` | Cooling Fan F1 | Simulated |
+| `PUMP-301` | Process Pump P1 | Simulated |
+| `COMP-401` | Air Compressor K1 | Simulated |
+| `GBX-501` | Reduction Gearbox G1 | Simulated |
+| `MOTOR-002` | Auxiliary Motor M2 | Simulated |
+| `MOTOR-RPL-01` | Recorded Motor | Replay of a recording; a software-generated one until you record your own |
 
-</div>
+### Devices of the sensor node
 
-> [!NOTE]
-> **Electrical Safety Notice:** The ACS712 and MQ-5 output analog signals referenced to 5V VCC. When interfacing with ESP32 ADC1 inputs (3.3V maximum tolerance), an external resistive divider or 3.3V clamping circuit must be verified before connecting signal lines to GPIO 34 / GPIO 36.
+The ESP32 DevKit V1 is the controller. These eight devices connect to it:
 
----
+| Device | Measures | ESP32 pin |
+|---|---|---|
+| MPU-6050 | Vibration | SDA 21, SCL 22 |
+| DS18B20 | Temperature | 4, with a 4.7 kΩ pull-up to 3.3 V |
+| ACS712 (5 A) | Motor current | 34 |
+| MQ-5 | Gas in the air (indicative only) | 36 |
+| LDR module | Light on or off | 39 |
+| A3144 | Speed | 27, placeholder, off by default |
+| TF-Luna | Distance | 16 and 17, placeholders, off by default |
+| Buzzer | Nothing; it sounds a short alert | 25, placeholder, off by default |
 
-## 4. Operational Capabilities & Engineering Features
+![3D view of the ESP32 board, taken apart](docs/assets/devices.jpg)
 
-### 4.1. Spatial 3D Factory Twin & Exploded Assembly Inspection
-- **Interactive Factory Floor:** Renders a complete plant cell containing an instrumented primary drive motor (`MOTOR-001`), transfer conveyor (`CONV-101`), industrial cooling fan (`FAN-201`), centrifugal process pump (`PUMP-301`), reciprocating air compressor (`COMP-401`), and multi-stage reduction gearbox (`GEAR-501`).
-- **Exploded Component Kinematics:** Allows operators to disassemble virtual machines in real time down to bearings, stator windings, impellers, rotor shafts, and gear teeth to inspect thermal hot-spots and mechanical stress points.
-- **Color-Coded Stress Mapping:** Machines dynamically transition from healthy industrial slate (`#484C52`) to warning amber (`#FF9900`) and critical industrial orange (`#FF5400`) based on live telemetry thresholds.
+The 3D models are drawn by code at nominal size. They are not manufacturer CAD files.
 
-### 4.2. Explainable AI & Deterministic Diagnostics
-- **No Black-Box Hallucinations:** Unlike generative approaches, diagnostic assessments stem from physical failure modes codified in `backend/diagnostics.py`.
-- **Root-Cause Analysis Autopsy:** When vibration rises concurrently with thermodynamic escalation, the engine isolates mechanical bearing inner/outer race wear versus acoustic unbalance or electrical stator failure.
-- **Confidence Ranking:** Identifies the primary fault mechanism, calculates evidentiary confidence, lists alternative explanations, and outputs actionable physical maintenance recommendations.
+Hardware prototype:
 
-### 4.3. Electronic Devices, Device Agents & Machine Agents
-- **3D Device Models:** The nine electronic devices of the sensing node (ESP32, MPU-6050, DS18B20, ACS712, MQ-5, LDR, A3144, TF-Luna, buzzer) at nominal dimensions, with exploded view and selectable parts. They are not manufacturer CAD.
-- **One Agent per Device:** Each agent retrieves from its own cited documents, checks live readings, compares devices and may suggest a work order that a technician creates. Generated values are never presented as measurements.
-- **One Agent per Machine, Documents per Component:** Click a part in the 3D view or in the fault autopsy and ask about it. The agent combines that component's cited documents with the machine's readings, rule-based diagnosis and work orders.
-- **Optional Language Model:** Without an API key, agents answer by rules. With `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, questions, readings, events and maintenance notes are sent to Anthropic or Google. Details: [`nexus/README.md`](nexus/README.md).
+<img width="800" alt="Hardware prototype of the sensor node" src="https://github.com/user-attachments/assets/f8b3b9b0-3e88-4a5c-9f2c-b225d67e5ef3" />
 
-### 4.4. Digital Twin Command Center Interface
-Below is an actual captured view of the production 3D Digital Twin Command Center, displaying real-time kinematic machinery state, machine cards, live sensor trends, and alarm feeds:
+## AI agents
 
-<div align="center">
-  <img src="docs/assets/command_center_3d_twin.png" alt="NEXUS Command Center Interface" width="96%" style="border: 2px solid #202224; border-radius: 4px;" />
-  <p><em>Figure 1: NEXUS Command Center — 3D plant floor rendering, telemetry metrics (RPM, RMS vibration, temperature, current), and real-time fault autopsy overlay.</em></p>
-</div>
+There are 17 agents: 9 for devices and 8 for machines. They can read live values, signal trends, maintenance history and their own documents. Agents can suggest a work order, but only a person can create one.
 
----
+**Agents work without an AI key.** They then answer from fixed rules and document search, and nothing they use leaves your computer. This is the default.
 
-## 5. Working Principle & Signal Pipeline
-
-The telemetry lifecycle guarantees that noise, sensor brownouts, or dropped packets never poison diagnostic records:
-
-```
-[ PHYSICAL MOTOR ]
-       │
-       ▼ (Sensors: MPU6050, DS18B20, ACS712, MQ-5, Hall)
-[ FIRMWARE v3.0 ACQUISITION ]
-       │ ── 500 Hz Bursts (256 counts/burst)
-       │ ── 1 Hz Slow Telemetry: Vibration, Temp, Gas, Current, Seq
-       ▼
-[ SERIAL STREAM PROTOCOL ]
-       │ ── "Vibration:0.12\tTemperature_C:30.25\tCurrent_A:0.148\tSeq:123"
-       │ ── (Missing sensors omitted; never replaced with zero)
-       ▼
-[ DETERMINISTIC PARSER & MASKING ]
-       │ ── Sequence continuity checks (detects USB buffer drops)
-       │ ── Physical sanity clamps (DS18B20 85°C / -127°C error flags dropped)
-       │ ── Delta checks: flags stuck sensor readings & ADC saturation
-       ▼
-[ FEATURE EXTRACTION PIPELINE ]
-       ├── Spectral Domain: FFT Peak Frequency (Hz), RMS Acceleration, Crest Factor
-       ├── Statistical Domain: Rolling Mean, StdDev, Kurtosis, Skewness
-       └── Baseline Comparison: Robust Z-Score = (x - median) / (1.4826 * MAD)
-       ▼
-[ ANOMALY DETECTION ENGINE ]
-       ├── Static Engineering Thresholds (Warning / Critical Limits)
-       ├── Unsupervised Isolation Forest (Trained on healthy baseline runs)
-       └── Cumulative Drift Monitor (Detects progressive degradation)
-       ▼
-[ EXPLAINABLE ROOT-CAUSE DIAGNOSIS ]
-       ├── Matches signature against ISO 10816-3 vibration bands
-       ├── Pinpoints exact defective component (e.g. Drive Bearing DE)
-       └── Dispatches closed-loop maintenance work order with severity tag
-```
-
----
-
-## 6. Real-Time Telemetry Protocol Specification
-
-### 6.1. Node to Host (Telemetry & Burst Packets)
-Data packets are transmitted in ASCII format over 115200 baud UART, separated by tab characters (`\t`):
-
-```text
-Vibration:0.12	Temperature_C:30.25	Gas_ADC:612	Current_A:0.148	LDR_DO:1	RPM:1480	Seq:123
-A	7	1000200	4096	-2048	12
-STATUS	device=ESP32-NODE-01	fw=3.0.0	buzzer=1	rpm=1
-ACK	CMD-12	OK	buzzer on
-```
-
-- **Missing Fields:** If a sensor fails or disconnects, its key is omitted from the line. It is **never** coerced to `0`, preventing false freeze or cold readings.
-- **Burst Lines (`A`):** Transmit burst index, microsecond timestamp (`t_us`), and tri-axial acceleration (`ax`, `ay`, `az`) where $4096 \text{ counts} = 1.0\text{g}$.
-
-### 6.2. Host to Node (Command Protocol)
-The host issues safe, strictly validated maintenance and test commands to the edge node:
-
-```text
-CMD	<seq>	<command_id>	<NAME>	<argument>
-```
-
-| Command Name | Argument Range | Functional Description | Firmware Safety Guard |
-| :--- | :--- | :--- | :--- |
-| `PING` | None | Echo test verifying link latency. | Monotonic sequence check. |
-| `REQUEST_STATUS` | None | Queries firmware revision, active pinouts, and peripheral health. | Replies with formatted `STATUS` string. |
-| `BUZZER_ALERT` | `50` to `2000` (ms) | Sounds physical piezo annunciator for test or emergency. | Hardware timer auto-shuts off at 2000 ms. Rejects repeat alerts within 3 seconds. |
-
----
-
-## 7. Technology Stack
-
-<div align="center">
-
-| Subsystem | Core Technologies | Specification / Version |
-| :--- | :--- | :--- |
-| **Physical Edge** | C++ / Arduino Core, OneWire, DallasTemperature | ESP32-WROOM-32, UART @ 115200 Baud |
-| **Backend Core** | Python, FastAPI, Uvicorn, WebSockets, PySerial | Python 3.13+, AsyncIO Event Loop |
-| **Signal Processing & ML** | NumPy, Pandas, Scikit-Learn, SciPy | 500 Hz FFT, Isolation Forest, Robust MAD |
-| **Spatial 3D Twin** | React 19, TypeScript, Three.js, React Three Fiber, Drei | WebGL 2.0, Framer Motion, Lucide Icons |
-| **Analytical Workbench** | Streamlit, Altair, Matplotlib | Multi-session comparative audit suite |
-| **Persistence** | SQLite3, CSV High-Resolution Audio/Vibration Logs | WAL Mode, ACID-compliant local storage |
-| **Testing & Quality** | Pytest, Benchmarks, Flake8 | 222 automated unit & integration tests |
-
-</div>
-
----
-
-## 8. Repository Layout
+To use an AI model, add **one** key to `nexus/.env` and restart. The file appears after the first start.
 
 ```
-Motor Condition Monitoring/
-├── docs/
-│   └── assets/
-│       ├── hero-banner.svg               # Swiss Engineering dynamic vector header
-│       ├── typing-status.svg             # Terminal status animation
-│       └── command_center_3d_twin.png    # High-resolution 3D Twin Command Center capture
-│
-├── nexus/                                # NEXUS Enterprise 3D Twin Application
-│   ├── backend/
-│   │   ├── main.py                       # FastAPI gateway, REST routes & WebSocket stream
-│   │   ├── engine.py                     # Digital twin fleet state & work order state machine
-│   │   ├── diagnostics.py                # Explainable root-cause diagnosis rules
-│   │   ├── simulation.py                 # Multi-machine physical simulation engine
-│   │   ├── device.py                     # Serial port link, packet parsing & command guard
-│   │   ├── security.py                   # Role-based access control (Admin/Operator/Viewer)
-│   │   ├── store.py                      # SQLite persistent event and audit store
-│   │   ├── agents.py                     # Device agents: checks, retrieval, tool loop
-│   │   ├── gemini.py                     # Lets the agents use Gemini instead of Claude
-│   │   ├── machines.py                   # Machine agents with documents per component
-│   │   ├── devices.json, machines.json   # Device and machine part catalogues
-│   │   ├── knowledge/                    # Cited documents of devices and components
-│   │   ├── assets.json                   # Industrial plant configuration & assembly definitions
-│   │   ├── requirements.txt              # Backend dependencies
-│   │   └── tests/                        # 93 backend test cases
-│   ├── frontend/
-│   │   ├── src/
-│   │   │   ├── pages/                    # Command, Plant, Operations, Reliability, Analysis
-│   │   │   ├── three/                    # 3D Factory scenes, assemblies, kinematics, motion
-│   │   │   ├── components/               # Industrial UI components, line charts, navigation
-│   │   │   └── lib/store.ts              # Live state mirror & WebSocket client
-│   │   ├── package.json                  # React 19, Three.js, R3F dependencies
-│   │   └── vite.config.ts                # Production build pipeline
-│   ├── firmware/
-│   │   └── nexus_motor_node/             # ESP32 firmware v3.0 (two-way command protocol)
-│   ├── .env.example                      # Environment configuration template
-│   └── run_nexus.bat                     # Single-click launcher
-│
-├── predictive_maintenance/               # Dedicated Offline Analytical Workbench
-│   ├── app.py                            # Streamlit multi-page diagnostic suite
-│   ├── config.py                         # Telemetry thresholds, baud rates, sensor schema
-│   ├── requirements.txt                  # Analytics & ML dependencies
-│   ├── HARDWARE_CHECKLIST.md             # Electrical safety & physical calibration guide
-│   ├── firmware/
-│   │   └── motor_monitor_v2/             # ESP32 firmware v2.0 (high-rate burst capture)
-│   ├── src/
-│   │   ├── detection/                    # Isolation Forest, drift monitor, robust baseline
-│   │   ├── ingestion/                    # Serial reader, CSV logger, synthetic generator
-│   │   ├── monitoring/                   # Alert engine, sensor status, session manager
-│   │   ├── processing/                   # FFT spectrum, vibration metrics, quality validation
-│   │   └── reporting/                    # HTML report generator & maintenance log exports
-│   └── tests/                            # 129 automated diagnostic unit tests
-│
-├── .gitignore                            # Production credentials, cache & binary ignore
-└── README.md                             # Comprehensive technical documentation
+GEMINI_API_KEY=your-key
 ```
 
----
+or
 
-## 9. Installation & Deployment Guide
+```
+ANTHROPIC_API_KEY=your-key
+```
 
-### 9.1. Prerequisites
-- **Python 3.11 - 3.13** installed and present on your `PATH`.
-- **Node.js 20+ & npm** to build the web app. The build output `frontend/dist` is not part of the repository.
-- **Arduino IDE / ESP-IDF** (optional, required only for flashing physical ESP32 boards).
+> [!WARNING]
+> With a key, your questions, readings, events and maintenance notes are sent to Google or Anthropic. On the free tier of Gemini, Google may use this content and people may read it. Do not use it for confidential work.
 
-### 9.2. Quick Launch: 3D Digital Twin Platform (NEXUS)
+Put keys only in `nexus/.env`, which Git ignores. Never put them in `.env.example`, which is public.
+
+## Setup guide
+
+### What you need
+
+| Program | Version | Check with |
+|---|---|---|
+| [Git](https://git-scm.com/downloads) | any recent version | `git --version` |
+| [Python](https://www.python.org/downloads/) | 3.11 or newer | `python --version` |
+| [Node.js](https://nodejs.org/) | 20 or newer | `node --version` |
+
+When you install Python on Windows, tick the option that adds Python to the PATH. No hardware, account or API key is needed.
+
+### Step 1: Download the project
 
 ```bash
-# 1. Build the web app (once, and after changes to the frontend)
+git clone -b v1-branch https://github.com/Abdulwaheedkhan003/AI-Powered-Industrial-Digital-Twin.git
+cd AI-Powered-Industrial-Digital-Twin
+```
+
+### Step 2: Start NEXUS
+
+**Windows:** open the `nexus` folder and double-click `run_nexus.bat`. The first start takes a few minutes, because it installs the libraries and builds the web app. The browser then opens by itself.
+
+**Any system, by hand:**
+
+```bash
+# build the web app (once, and again after you change it)
 cd nexus/frontend
 npm install
 npm run build
 
-# 2. Install Python dependencies
+# install the Python libraries (once)
 cd ../backend
 python -m pip install -r requirements.txt
 
-# 3. Launch the FastAPI server (serves the built web app)
+# start the server
 python -m uvicorn main:app --port 8000
 ```
 
-Open **`http://localhost:8000`** in your browser.  
-*(Alternatively, on Windows, double-click `nexus/run_nexus.bat`, which does all three steps)*.
+On macOS and Linux, you may need `python3` instead of `python`. The project has been tested on Windows only.
 
-On first launch, NEXUS automatically initializes an operational environment with generated credentials in `nexus/.env`. By default, local loopback connections require no authentication (`NEXUS_OPEN_LOCAL=1`).
+Open **<http://localhost:8000>**. You do not need to sign in on your own computer.
 
-### 9.3. Quick Launch: Streamlit Condition Monitoring Workbench
+### Step 3: Start the analytics workbench (optional)
+
+**Windows:** open the `predictive_maintenance` folder and double-click `run_dashboard.bat`.
+
+**Any system:** open a second terminal in the project folder:
 
 ```bash
-# 1. Navigate to the predictive maintenance directory
 cd predictive_maintenance
-
-# 2. Install analytical dependencies
 python -m pip install -r requirements.txt
-
-# 3. Launch the Streamlit analytical dashboard
 python -m streamlit run app.py
 ```
 
-Open **`http://localhost:8501`** to access the 11-page deep-dive analytical suite (FFT waterfalls, Isolation Forest tuning, and session comparison).
+Open **<http://localhost:8501>**.
 
-### 9.4. Running the Automated Test Suite
+### Stop the project
 
-Verify all 222 unit, integration, and DSP pipeline tests:
+Close the window of the program, or press `Ctrl+C` in its terminal.
+
+### Settings
+
+The first start creates `nexus/.env` with random passwords. To change a setting, add or edit its line there, then restart NEXUS.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `NEXUS_DEMO_FILL` | `1` generates motor values while the ESP32 is silent, `0` leaves them empty | `1` |
+| `NEXUS_AUTO_FAULTS` | `1` lets simulated machines develop faults by themselves | `1` |
+| `NEXUS_OPEN_LOCAL` | `1` needs no sign-in on this computer | `1` |
+| `NEXUS_SERIAL_PORT` | ESP32 port to connect to at start, for example `COM5` | empty |
+| `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` | Turns on an AI model for the agents | empty |
+| `NEXUS_AGENT_HOURLY_LIMIT` | Most AI answers per hour, for all users together | `60` |
+
+More settings are listed in [nexus/README.md](nexus/README.md#environment-variables-nexusenv).
+
+### Docker (optional)
 
 ```bash
-# Test NEXUS backend engine, security, and simulation
-cd nexus/backend
-python -m pytest -q
-
-# Test signal validation, FFT, and Isolation Forest detection
-cd ../../predictive_maintenance
-python -m pytest -q
+docker build -t nexus .
+docker run --rm -p 127.0.0.1:8000:8000 nexus
 ```
 
----
+Keep `127.0.0.1` in the command. The image gives every visitor full access without sign-in, so it is meant for demonstrations only.
 
-## 10. Hardware Verification Checklist & Limitations
+## Using the app
 
-To maintain absolute technical transparency, the capabilities of this release are summarized below:
+Try this first:
 
-<div align="center">
+1. Open the **Command Centre**. About 20 seconds after the start, one simulated machine develops a fault and turns red.
+2. Click the red banner to run the **fault autopsy**. It shows the evidence, the suspected part and the cause.
+3. Click **Ask the agent** and ask what to inspect.
+4. Open **Devices**, choose a sensor and press **Explode** to take it apart.
+5. Open **Fault Simulator** to start a fault of your choice.
 
-| Module | Implementation Status | Physical Hardware Validation |
-| :--- | :--- | :--- |
-| **Backend & Fleet Simulation** | Complete; 93 automated tests passing | Validated in software simulation |
-| **3D Spatial Digital Twin** | Complete; interactive factory floor & exploded assemblies | Verified in Chromium & WebGL engines |
-| **Analytical Dashboard** | Complete; 129 automated tests passing | Validated against 11 synthetic benchmark runs |
-| **ESP32 Edge Firmware** | Written (`v3.0.0` & `v2.0.0`) | **Pending physical bench flashing and calibration** |
-| **Sensor Calibration** | Indicative conversions (185 mV/A, 4096 cnt/g) | Multimeter & reference thermometer calibration pending |
-| **Failure Prediction (RUL)** | Explainable root-cause diagnosis | Remaining Useful Life (RUL) estimation on future roadmap |
+| Page | Use it to |
+|---|---|
+| Command Centre | See the whole plant and open a fault |
+| Devices | Explore the electronic devices and ask their agents |
+| Assets | Browse all machines |
+| Live Monitoring | See charts of the signals and export them as CSV |
+| AI Diagnostics | Run and review diagnoses |
+| Fault Simulator | Start and stop simulated faults |
+| Maintenance | Manage work orders |
+| Analytics | See alerts and durations over time |
+| Analysis Hub | Analyse recorded or synthetic sessions |
+| Event History | Read and acknowledge events |
+| System Health | Check the server, database and ESP32 link |
+| Settings | Connect the ESP32 and change limits |
 
-</div>
+> [!NOTE]
+> Some pages label the drive motor `REAL` because it is the machine meant for the ESP32. While the ESP32 is not connected, its values are still generated by software.
 
-> [!IMPORTANT]
-> **Prior to Live Production Attachment:** Complete all steps outlined in [`HARDWARE_CHECKLIST.md`](predictive_maintenance/HARDWARE_CHECKLIST.md), including multimeter verification of ACS712 divider ratios and accelerometer 3-axis orientation zero-offsets.
+## Connecting the ESP32
 
----
+This part has not been tried on real hardware yet. Work through the [hardware checklist](predictive_maintenance/HARDWARE_CHECKLIST.md) as you go.
 
+> [!CAUTION]
+> The ACS712 and MQ-5 run on 5 V, but ESP32 pins accept 3.3 V at most. Measure their outputs first, and add a voltage divider if they can go above 3.3 V. Switch the motor supply off before you touch the wiring.
 
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and the **esp32** board package by Espressif. The code was compiled with version 4.0.0.
+2. In the Library Manager, install **OneWire** and **DallasTemperature**.
+3. Open `nexus/firmware/nexus_motor_node/nexus_motor_node.ino`.
+4. If you use the speed sensor, distance sensor, analog light output or buzzer, enter its real pin and set its `USE_...` option to `1`.
+5. Choose the board **ESP32 Dev Module** and your port, then upload.
+6. Close the Arduino Serial Monitor. Only one program can use the port.
+7. In NEXUS, open **Settings**, choose the port and press **Connect**.
+8. Check **System Health**. The number of accepted lines should rise.
 
----
+The data and command formats are described in [nexus/README.md](nexus/README.md#telemetry-format-device-to-backend).
 
-## 12. License & Acknowledgements
+## Tests and results
+
+Run the tests from the project folder:
+
+```bash
+cd nexus/backend
+python -m pytest -q          # 93 tests
+
+cd ../../predictive_maintenance
+python -m pytest -q          # 129 tests, 1 to 2 minutes
+
+cd ../nexus/frontend
+npm test                     # 9 tests
+```
+
+Results measured on 23 December 2026, all with **simulated** data:
+
+| Check | Result |
+|---|---|
+| Simulated faults that raised an alert | 68 of 69 |
+| Correct cause named first | 67 of 69 |
+| Alerts in one simulated hour on each of 5 healthy machines | 0 |
+| Everyday test questions for which document search found a right section in its first three results | 68 of 80 |
+
+The simulator and the rules were written together and follow the same textbook patterns, so high scores are expected. They show that the software works as designed. They do not show how well it would find faults on real machines. The document search was tuned on 64 of its 80 questions, and the quality of the agents' answers has not been measured.
+
+## Project structure
+
+```
+nexus/                        main application
+  run_nexus.bat               starts NEXUS on Windows
+  backend/                    Python server
+    main.py                   API, live stream, serves the web app
+    engine.py                 machine states, events, work orders
+    simulation.py             simulated machines and faults
+    diagnostics.py            diagnosis rules
+    device.py                 ESP32 link
+    agents.py, machines.py    device agents and machine agents
+    gemini.py                 connection to Gemini
+    knowledge/                documents the agents use
+    assets.json               list of machines
+    tests/
+  frontend/src/               web app
+    pages/                    the pages of the app
+    three/                    3D models and scenes
+  firmware/                   ESP32 program
+
+predictive_maintenance/       analytics workbench
+  run_dashboard.bat           starts the workbench on Windows
+  app.py                      dashboard
+  src/                        reading, checking, detection, reports
+  firmware/                   simpler ESP32 program without commands
+  HARDWARE_CHECKLIST.md       steps before trusting real readings
+  tests/
+```
+
+More detail: [NEXUS](nexus/README.md) and [analytics workbench](predictive_maintenance/README.md).
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| `python` or `npm` is not recognised | Install it, make sure it is on the PATH, and open a new terminal |
+| "The web app could not be built" | Check that `node --version` shows 20 or newer, then start again |
+| Port 8000 is already in use | Close the other program, or start by hand with `--port 8010` and open <http://localhost:8010> |
+| The page is empty or the 3D view is black | Use a current version of Chrome or Edge with hardware acceleration switched on |
+| Changes to the web app do not appear | Run `npm run build` in `nexus/frontend` again and reload the page |
+| Agents say "Rule-based answer" | No AI key is set. This is normal |
+| "Gemini could not be reached (BadRequestError)" | The key may be wrong. Check it in `nexus/.env` and restart |
+| The ESP32 port cannot be opened | Close the Arduino Serial Monitor and any other program that uses the port |
+
+## Security
+
+- When started as described in steps 2 and 3, both programs accept connections only from your own computer.
+- Do not put NEXUS on a public network. It has no encryption, no personal user accounts and no signed device commands.
+- `render.yaml` is for public demonstrations. Every visitor gets full access, so never add an AI key or real data there.
+- Never commit `nexus/.env`.
+
+## Limitations and next steps
+
+- No sensor is calibrated, and nothing has been measured on a real machine.
+- The system does not predict when a machine will fail.
+- A marked part is a suspicion. Confirm it by inspection.
+- NEXUS is not a safety system. Do not rely on it to protect people or equipment.
+
+Next: connect and calibrate the hardware, measure detection with safe, deliberate faults, and then add encryption, user accounts and an industrial protocol such as OPC UA or Modbus.
+
+## License and credits
 
 This project is distributed under the **MIT License**.
 
-Developed by **[Abdul Waheed Khan](https://github.com/Abdulwaheedkhan003)** — Electronics and communication Engineering.  
-Designed according to **DIN EN ISO 13373-1** (Condition monitoring and diagnostics of machines) and **ISO 10816-3** (Mechanical vibration evaluation standards).
+Developed by **[Abdul Waheed Khan](https://github.com/Abdulwaheedkhan003)** and the project team.

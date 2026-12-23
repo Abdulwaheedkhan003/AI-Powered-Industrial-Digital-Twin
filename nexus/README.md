@@ -57,8 +57,8 @@ people may read them ([terms](https://ai.google.dev/gemini-api/terms)), so do no
 confidential work. The number of these answers per hour is limited, because open-access deployments
 let anyone ask. If the model fails or the limit is reached, the rule-based answer is used.
 
-Answers are suggestions. Their quality has not been measured. Both model paths have been tested only
-with scripted stand-ins, not with the real APIs.
+Answers are suggestions. Their quality has not been measured. Both model paths are tested with
+scripted stand-ins. Gemini has also answered two real questions; the real Claude API has not been tried.
 
 ### Machine agents (command centre and fault autopsy)
 
@@ -89,7 +89,7 @@ To add a device: an entry in `backend/devices.json`, `backend/knowledge/<id>.md`
 | | State |
 |---|---|
 | Backend, simulation engine, diagnosis, maintenance, security rules | Implemented; 93 automated tests pass |
-| Device and machine agents | Implemented; tested with a scripted model. **Never run against the real Claude or Gemini API**; answer quality not measured. Document search measured on 80 everyday questions: a right section is among the first three for 52 of the 64 it was tuned on and for 15 of the 16 kept aside (16 after a fix for the one that missed) |
+| Device and machine agents | Implemented; tested with a scripted model. Gemini also answered two real questions. **Never run against the real Claude API**; answer quality not measured. Document search measured on 80 everyday questions: a right section is among the first three for 52 of the 64 it was tuned on and for 15 of the 16 kept aside (16 after a fix for the one that missed) |
 | Web application (landing page + 12 app pages, 3D factory, 3D devices) | Implemented; builds; every page opened in a browser |
 | Physical ESP32 link (telemetry in, commands out) | Implemented; tested with text lines and a fake port. **Never run against a real ESP32** |
 | `firmware/nexus_motor_node` (commands, buzzer, RPM) | Compiles for an ESP32 Dev Module (Arduino core 4.0.0), with all options off and all on. **Not flashed, never run on a board** |
