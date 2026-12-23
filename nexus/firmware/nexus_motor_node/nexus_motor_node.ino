@@ -1,7 +1,8 @@
 /*
   nexus_motor_node.ino  —  firmware v3.0.0 for the NEXUS proof-of-concept node.
 
-  STATUS: written without access to the hardware. NOT compiled, NOT flashed,
+  STATUS: written without access to the hardware. It compiles for an ESP32
+  Dev Module (Arduino core 4.0.0, OneWire 2.3.8, DallasTemperature 4.1.0). NOT flashed,
   NOT tested. The NEXUS backend also works with the original sketch and with
   motor_monitor_v2; this version adds what those cannot do:
 

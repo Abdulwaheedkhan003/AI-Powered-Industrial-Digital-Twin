@@ -13,7 +13,7 @@
 [![Edge Telemetry](https://img.shields.io/badge/EDGE-ESP32_TELEMETRY_%40_115200-202224?style=flat-square&labelColor=F6F4EE&color=202224)](#)
 [![Signal Sampling](https://img.shields.io/badge/VIBRATION-MPU6050_%40_500Hz_BURST-202224?style=flat-square&labelColor=F6F4EE&color=FF5400)](#)
 [![Anomaly Detection](https://img.shields.io/badge/AI-ISOLATION_FOREST_%2B_EXPLAINABLE_RULES-202224?style=flat-square&labelColor=F6F4EE&color=202224)](#)
-[![Test Suite](https://img.shields.io/badge/TEST_COVERAGE-155_PASSING_TESTS-202224?style=flat-square&labelColor=F6F4EE&color=00875A)](#)
+[![Test Suite](https://img.shields.io/badge/TESTS-203_PASSING-202224?style=flat-square&labelColor=F6F4EE&color=00875A)](#)
 [![License](https://img.shields.io/badge/LICENSE-MIT-202224?style=flat-square&labelColor=F6F4EE&color=6E737B)](#)
 
 </div>
@@ -35,7 +35,7 @@ Unlike conventional "black-box" monitoring dashboards, NEXUS emphasizes **signal
 │  • High-Frequency Dynamic Domain: 500 Hz Tri-Axial Acceleration Bursts (MPU-6050)      │
 │  • Diagnostic Engine: Deterministic Signal Bounds + Unsupervised Multivariate Anomaly  │
 │  • Spatial Visualization: React 19 + Three.js 3D Plant Model with Exploded Assemblies  │
-│  • Verification Status: 155 Automated Unit & Ingestion Tests Passing                   │
+│  • Verification Status: 222 Automated Tests Passing                                    │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -126,7 +126,13 @@ The physical rig incorporates industrial-equivalent sensing modalities mounted d
 - **Root-Cause Analysis Autopsy:** When vibration rises concurrently with thermodynamic escalation, the engine isolates mechanical bearing inner/outer race wear versus acoustic unbalance or electrical stator failure.
 - **Confidence Ranking:** Identifies the primary fault mechanism, calculates evidentiary confidence, lists alternative explanations, and outputs actionable physical maintenance recommendations.
 
-### 4.3. Digital Twin Command Center Interface
+### 4.3. Electronic Devices, Device Agents & Machine Agents
+- **3D Device Models:** The nine electronic devices of the sensing node (ESP32, MPU-6050, DS18B20, ACS712, MQ-5, LDR, A3144, TF-Luna, buzzer) at nominal dimensions, with exploded view and selectable parts. They are not manufacturer CAD.
+- **One Agent per Device:** Each agent retrieves from its own cited documents, checks live readings, compares devices and may suggest a work order that a technician creates. Generated values are never presented as measurements.
+- **One Agent per Machine, Documents per Component:** Click a part in the 3D view or in the fault autopsy and ask about it. The agent combines that component's cited documents with the machine's readings, rule-based diagnosis and work orders.
+- **Optional Language Model:** Without an API key, agents answer by rules. With `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, questions, readings, events and maintenance notes are sent to Anthropic or Google. Details: [`nexus/README.md`](nexus/README.md).
+
+### 4.4. Digital Twin Command Center Interface
 Below is an actual captured view of the production 3D Digital Twin Command Center, displaying real-time kinematic machinery state, machine cards, live sensor trends, and alarm feeds:
 
 <div align="center">
@@ -217,7 +223,7 @@ CMD	<seq>	<command_id>	<NAME>	<argument>
 | **Spatial 3D Twin** | React 19, TypeScript, Three.js, React Three Fiber, Drei | WebGL 2.0, Framer Motion, Lucide Icons |
 | **Analytical Workbench** | Streamlit, Altair, Matplotlib | Multi-session comparative audit suite |
 | **Persistence** | SQLite3, CSV High-Resolution Audio/Vibration Logs | WAL Mode, ACID-compliant local storage |
-| **Testing & Quality** | Pytest, Benchmarks, Flake8 | 155 automated unit & integration tests |
+| **Testing & Quality** | Pytest, Benchmarks, Flake8 | 222 automated unit & integration tests |
 
 </div>
 
@@ -242,15 +248,20 @@ Motor Condition Monitoring/
 │   │   ├── device.py                     # Serial port link, packet parsing & command guard
 │   │   ├── security.py                   # Role-based access control (Admin/Operator/Viewer)
 │   │   ├── store.py                      # SQLite persistent event and audit store
+│   │   ├── agents.py                     # Device agents: checks, retrieval, tool loop
+│   │   ├── gemini.py                     # Lets the agents use Gemini instead of Claude
+│   │   ├── machines.py                   # Machine agents with documents per component
+│   │   ├── devices.json, machines.json   # Device and machine part catalogues
+│   │   ├── knowledge/                    # Cited documents of devices and components
 │   │   ├── assets.json                   # Industrial plant configuration & assembly definitions
 │   │   ├── requirements.txt              # Backend dependencies
-│   │   └── tests/                        # 27 backend test cases
+│   │   └── tests/                        # 93 backend test cases
 │   ├── frontend/
 │   │   ├── src/
 │   │   │   ├── pages/                    # Command, Plant, Operations, Reliability, Analysis
 │   │   │   ├── three/                    # 3D Factory scenes, assemblies, kinematics, motion
 │   │   │   ├── components/               # Industrial UI components, line charts, navigation
-│   │   │   └── lib/store.ts              # Zustand live state mirror & WebSocket client
+│   │   │   └── lib/store.ts              # Live state mirror & WebSocket client
 │   │   ├── package.json                  # React 19, Three.js, R3F dependencies
 │   │   └── vite.config.ts                # Production build pipeline
 │   ├── firmware/
@@ -271,7 +282,7 @@ Motor Condition Monitoring/
 │   │   ├── monitoring/                   # Alert engine, sensor status, session manager
 │   │   ├── processing/                   # FFT spectrum, vibration metrics, quality validation
 │   │   └── reporting/                    # HTML report generator & maintenance log exports
-│   └── tests/                            # 128 automated diagnostic unit tests
+│   └── tests/                            # 129 automated diagnostic unit tests
 │
 ├── .gitignore                            # Production credentials, cache & binary ignore
 └── README.md                             # Comprehensive technical documentation
@@ -283,24 +294,27 @@ Motor Condition Monitoring/
 
 ### 9.1. Prerequisites
 - **Python 3.11 - 3.13** installed and present on your `PATH`.
-- **Node.js 20+ & npm** (optional, only required if modifying the 3D frontend sources; compiled production bundle is pre-built in `frontend/dist`).
+- **Node.js 20+ & npm** to build the web app. The build output `frontend/dist` is not part of the repository.
 - **Arduino IDE / ESP-IDF** (optional, required only for flashing physical ESP32 boards).
 
 ### 9.2. Quick Launch: 3D Digital Twin Platform (NEXUS)
 
 ```bash
-# 1. Navigate to the backend directory
-cd nexus/backend
+# 1. Build the web app (once, and after changes to the frontend)
+cd nexus/frontend
+npm install
+npm run build
 
 # 2. Install Python dependencies
+cd ../backend
 python -m pip install -r requirements.txt
 
-# 3. Launch the FastAPI server (serves the pre-compiled 3D twin web app)
+# 3. Launch the FastAPI server (serves the built web app)
 python -m uvicorn main:app --port 8000
 ```
 
 Open **`http://localhost:8000`** in your browser.  
-*(Alternatively, on Windows, simply double-click `nexus/run_nexus.bat`)*.
+*(Alternatively, on Windows, double-click `nexus/run_nexus.bat`, which does all three steps)*.
 
 On first launch, NEXUS automatically initializes an operational environment with generated credentials in `nexus/.env`. By default, local loopback connections require no authentication (`NEXUS_OPEN_LOCAL=1`).
 
@@ -321,7 +335,7 @@ Open **`http://localhost:8501`** to access the 11-page deep-dive analytical suit
 
 ### 9.4. Running the Automated Test Suite
 
-Verify all 155 unit, integration, and DSP pipeline tests:
+Verify all 222 unit, integration, and DSP pipeline tests:
 
 ```bash
 # Test NEXUS backend engine, security, and simulation
@@ -343,9 +357,9 @@ To maintain absolute technical transparency, the capabilities of this release ar
 
 | Module | Implementation Status | Physical Hardware Validation |
 | :--- | :--- | :--- |
-| **Backend & Fleet Simulation** | Complete; 27 automated tests passing | Validated in software simulation |
+| **Backend & Fleet Simulation** | Complete; 93 automated tests passing | Validated in software simulation |
 | **3D Spatial Digital Twin** | Complete; interactive factory floor & exploded assemblies | Verified in Chromium & WebGL engines |
-| **Analytical Dashboard** | Complete; 128 automated tests passing | Validated against 11 synthetic benchmark runs |
+| **Analytical Dashboard** | Complete; 129 automated tests passing | Validated against 11 synthetic benchmark runs |
 | **ESP32 Edge Firmware** | Written (`v3.0.0` & `v2.0.0`) | **Pending physical bench flashing and calibration** |
 | **Sensor Calibration** | Indicative conversions (185 mV/A, 4096 cnt/g) | Multimeter & reference thermometer calibration pending |
 | **Failure Prediction (RUL)** | Explainable root-cause diagnosis | Remaining Useful Life (RUL) estimation on future roadmap |

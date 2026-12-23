@@ -1,6 +1,6 @@
 # Hardware verification checklist
 
-Everything below is still open. Tick items off on the real rig before trusting
+Everything not ticked below is still open. Tick items off on the real rig before trusting
 any reading, alert or score.
 
 ## 1. Electrical safety first
@@ -21,7 +21,7 @@ any reading, alert or score.
 
 ## 3. Firmware v2
 
-- [ ] Compile `firmware/motor_monitor_v2/motor_monitor_v2.ino` in the Arduino IDE; fix any errors.
+- [x] Compile `firmware/motor_monitor_v2/motor_monitor_v2.ino` (done with Arduino core 4.0.0, options off and on).
 - [ ] Set the real TF-Luna RX/TX pins and `USE_LIDAR 1`; confirm the TF-Luna is in UART mode.
 - [ ] Set the real LDR analog pin (ADC1 only) and `USE_LDR_ADC 1`.
 - [ ] Vibration analysis page: sample rate reads about 500 Hz and no "unevenly spaced" warning.

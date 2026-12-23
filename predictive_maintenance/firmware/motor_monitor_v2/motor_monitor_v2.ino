@@ -1,7 +1,8 @@
 /*
   motor_monitor_v2.ino  —  PROPOSED update of the original sketch.
 
-  STATUS: written without access to the hardware. NOT compiled, NOT flashed,
+  STATUS: written without access to the hardware. It compiles for an ESP32
+  Dev Module (Arduino core 4.0.0, OneWire 2.3.8, DallasTemperature 4.1.0). NOT flashed,
   NOT tested. Keep your original sketch; the PC application works with it too.
 
   What changes compared with the original:

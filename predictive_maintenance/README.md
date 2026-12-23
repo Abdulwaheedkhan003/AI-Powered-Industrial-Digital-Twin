@@ -12,7 +12,7 @@ and covered by 129 automated tests.
 
 **Validation on hardware: not done.** The software was developed without access
 to the rig. Nothing has been run against a real ESP32, no sensor is
-calibrated, the firmware update has not been compiled, and detection
+calibrated, the firmware update has not been run on a board, and detection
 performance on real faults has not been measured. This is a working prototype
 that is ready for hardware trials. It is not a validated industrial product,
 and it must not be relied on for safety or for maintenance decisions until
@@ -64,7 +64,7 @@ Connecting the ESP32: motor off, close the Arduino Serial Monitor, choose
 | Original sketch | yes | no | no |
 | `firmware/motor_monitor_v2` | yes | yes | after setting the pins and `USE_...` flags |
 
-`motor_monitor_v2.ino` has **not been compiled or flashed**. The TF-Luna and
+`motor_monitor_v2.ino` compiles but has **not been flashed**. The TF-Luna and
 analog-LDR pin numbers in it are placeholders.
 
 ## Data format
@@ -132,7 +132,7 @@ real motor. Reproduce it on the *Model evaluation* page.
 app.py                     dashboard
 config.py                  paths, sensor schema, firmware field names
 run_dashboard.bat          Windows launcher
-firmware/motor_monitor_v2  proposed ESP32 sketch (uncompiled)
+firmware/motor_monitor_v2  proposed ESP32 sketch (compiles, not flashed)
 src/ingestion              serial reader, line parser, CSV logger/reader, demo generator
 src/processing             validation, statistics, trends, vibration features, FFT, feature pipeline
 src/detection              thresholds, statistical detector, Isolation Forest, drift, evaluation

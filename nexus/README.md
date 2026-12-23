@@ -33,14 +33,66 @@ machine, the selected machine in 3D with live readings, then trend and events.
 If you show this to anyone as a product, say that the machines other than the ESP32 motor are
 virtual and that the motor's values are generated whenever the ESP32 is not connected.
 
+## Devices and their agents (`/app/devices`)
+
+One page for the nine electronic devices of the sensing node: ESP32 DevKit V1, MPU-6050, DS18B20,
+ACS712, MQ-5, light sensor, A3144, TF-Luna and buzzer. Each has:
+
+- **A 3D model** at nominal dimensions, with exploded view, X-ray, labels and selectable parts.
+  Built in code (`frontend/src/three/electronics.ts`). Chip interiors are illustrations.
+- **A health check** by plain rules: missing, impossible, stuck or unusual values, firmware options,
+  serial line quality. Generated values are never judged as measurements.
+- **An agent** with its own documents (`backend/knowledge/<device>.md`: datasheet facts with links,
+  wiring, firmware behaviour, troubleshooting). It searches them, compares its device with the
+  others, reads statistics and maintenance history, cites its sources and may suggest a work order.
+  It has no tool that changes anything: a person creates the work order.
+
+Without an API key the agents answer by rules and document search, and say so. Set
+`ANTHROPIC_API_KEY` or `GEMINI_API_KEY` in `nexus/.env` and restart, and Claude or Gemini runs the
+investigation and writes the answer. With both keys Claude answers; set `NEXUS_AGENT_MODEL` to a
+`gemini-...` model to choose Gemini.
+**Then the question, the conversation, readings, events and maintenance notes are sent to Anthropic
+or Google.** On the free tier of the Gemini API, Google may use them to improve its products and
+people may read them ([terms](https://ai.google.dev/gemini-api/terms)), so do not use it for
+confidential work. The number of these answers per hour is limited, because open-access deployments
+let anyone ask. If the model fails or the limit is reached, the rule-based answer is used.
+
+Answers are suggestions. Their quality has not been measured. Both model paths have been tested only
+with scripted stand-ins, not with the real APIs.
+
+### Machine agents (command centre and fault autopsy)
+
+Every machine has its own agent, and every component of a machine has its own documents
+(`backend/knowledge/components/<component>.md`, 51 components, with sources). Click a part in the 3D
+view or in the opened machine of the fault autopsy and ask about exactly that part. The agent gets
+the machine's readings with their origin, the rule-based diagnosis, whether that diagnosis names the
+selected part, and the machine's work orders. For the motor it can also check the sensors.
+
+- The documents are general engineering references, some with a named manufacturer's values as an
+  example. The machines are conceptual, so no document describes this exact machine.
+- The agent is not told which fault scenario runs on a simulated machine. It works from the readings.
+- One vibration level per machine cannot tell its bearings apart. The agent says so.
+- The conveyor has no sensors. Its agent uses the signals of the motor that drives it.
+- The recorded motor (`MOTOR-RPL-01`) has an agent in the API, but the command centre does not show that machine.
+- Document search matches words, not meaning. Questions that only describe a symptom ("strange knocking noise") can miss; select the part to narrow the search.
+- Only signed-in users and requests from this computer get answers from Claude or Gemini. Everyone else gets the rule-based answer.
+
+To add a component: an entry in `component_library` in `backend/assets.json`, the part in
+`backend/machines.json` and `frontend/src/three/assemblies.ts`, and
+`backend/knowledge/components/<component>.md`. Tests check that they match.
+
+To add a device: an entry in `backend/devices.json`, `backend/knowledge/<id>.md`, and a model in
+`electronics.ts`. A test checks that the three match.
+
 ## What is real and what is not
 
 | | State |
 |---|---|
-| Backend, simulation engine, diagnosis, maintenance, security rules | Implemented; 27 automated tests pass |
-| Web application (landing page + 11 app pages, 3D factory) | Implemented; builds; every page opened in a browser |
+| Backend, simulation engine, diagnosis, maintenance, security rules | Implemented; 93 automated tests pass |
+| Device and machine agents | Implemented; tested with a scripted model. **Never run against the real Claude or Gemini API**; answer quality not measured. Document search measured on 80 everyday questions: a right section is among the first three for 52 of the 64 it was tuned on and for 15 of the 16 kept aside (16 after a fix for the one that missed) |
+| Web application (landing page + 12 app pages, 3D factory, 3D devices) | Implemented; builds; every page opened in a browser |
 | Physical ESP32 link (telemetry in, commands out) | Implemented; tested with text lines and a fake port. **Never run against a real ESP32** |
-| `firmware/nexus_motor_node` (commands, buzzer, RPM) | Written. **Not compiled, not flashed** |
+| `firmware/nexus_motor_node` (commands, buzzer, RPM) | Compiles for an ESP32 Dev Module (Arduino core 4.0.0), with all options off and all on. **Not flashed, never run on a board** |
 | Simulated machines (fan, pump, compressor, gearbox, motor) | Invented data, labelled SIMULATED everywhere |
 | Replay asset | Plays a recording; with no real recording yet it plays a synthetic one and says so |
 | 3D models | Conceptual shapes, not manufacturer geometry |
@@ -53,12 +105,17 @@ product and the ESP32 is not a safety controller.
 
 ## Run it
 
-Double-click `run_nexus.bat`, then open <http://localhost:8000>.
+Double-click `run_nexus.bat`. The first start installs the Python libraries and builds the web app
+(needs Python and Node.js 20 or newer), then <http://localhost:8000> opens.
 
 Or from this folder:
 
 ```
-cd backend
+cd frontend
+npm install
+npm run build
+cd ../backend
+python -m pip install -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
@@ -67,9 +124,9 @@ and random passwords for the two accounts, `admin` and `operator`. Open that
 file to read them. Viewing needs no account.
 
 Requirements: Python 3.13 with `fastapi`, `uvicorn`, `pyserial`, `pandas`,
-`numpy` (see `backend/requirements.txt`), and the sibling
+`numpy`, `scikit-learn`, and `anthropic` or `google-genai` if an API key is set (see `backend/requirements.txt`), and the sibling
 `predictive_maintenance` folder, whose telemetry parser and sensor limits are
-reused. Node.js is only needed to rebuild the web app:
+reused. Node.js is needed to build the web app:
 
 ```
 cd frontend
@@ -99,6 +156,10 @@ by hand).
 | `NEXUS_SERIAL_PORT` | Optional. Connect to this port at start-up, e.g. `COM5` |
 | `NEXUS_SERIAL_BAUD` | Default 115200 |
 | `NEXUS_DATA_DIR` | Optional. Where the database and replay file live (default `nexus/data`) |
+| `ANTHROPIC_API_KEY` | Optional. The agents answer with Claude instead of rules |
+| `GEMINI_API_KEY` | Optional. The agents answer with Gemini instead of rules |
+| `NEXUS_AGENT_MODEL` | Default `claude-opus-5-6`, or `gemini-helium` if only the Gemini key is set. With both keys, a `gemini-...` model selects Gemini |
+| `NEXUS_AGENT_HOURLY_LIMIT` | Claude or Gemini answers per hour for all users together, default 60 |
 
 `.env.example` shows the format. `.env` and `data/` are in `.gitignore`.
 
@@ -178,7 +239,7 @@ Assets are defined in `backend/assets.json`, not in interface code.
 | `REPLAY` | A recorded CSV | Uses the newest file in `predictive_maintenance/data/raw`; with none, a synthetic recording in `data/replay` |
 
 A new machine type needs a model in `simulation.py` and a part list in
-`frontend/src/three/models.ts`.
+`frontend/src/three/assemblies.ts`.
 
 ## Demonstration walk-through
 
@@ -210,13 +271,19 @@ backend/
   security.py      sign-in, roles, rate limiting
   store.py         SQLite storage
   assets.json      site, assets, component library
-  tests/           27 tests
+  agents.py        what all agents share, and the device agents: health checks, document search, tool loop
+  gemini.py        lets the agents use Gemini instead of Claude
+  machines.py      machine agents: one per machine, documents per component
+  machines.json    clickable parts of each machine type
+  devices.json     device catalogue: pins, specifications, parts
+  knowledge/       one document per device; components/ has one per machine component; with sources
+  tests/           93 tests
 frontend/src/
   lib/store.ts     live state mirror and API client
   three/           factory scene, machine renderer, part lists
   components/      shell, charts, shared UI
   pages/           landing page and application pages
-firmware/nexus_motor_node/   ESP32 sketch v3 (uncompiled)
+firmware/nexus_motor_node/   ESP32 sketch v3 (compiles, not flashed)
 ```
 
 ## Security and deployment limits
@@ -226,11 +293,11 @@ firmware/nexus_motor_node/   ESP32 sketch v3 (uncompiled)
 - Commands travel unencrypted and unsigned over USB, which is acceptable for a cable and not for a network.
 - The event history is ordinary database rows, not a tamper-proof audit trail.
 - No backups are configured for `data/nexus.sqlite3`.
-- No language model is used and no data leaves the machine.
+- Without `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` no language model is used and no data leaves the machine. With one, the agents send questions, readings, events and maintenance notes to Anthropic or Google; nothing else uses it.
 
 ## Roadmap to a customer deployment
 
-1. **Bench validation**: compile and flash v3, calibrate each sensor against a reference, record healthy runs and deliberately altered runs.
+1. **Bench validation**: flash v3, calibrate each sensor against a reference, record healthy runs and deliberately altered runs.
 2. **Measure detection**: false-alarm rate on healthy data, detection on the altered runs. Until then there is no performance figure to quote.
 3. **Industrial hardware**: rated sensors, a gateway, and a standard protocol (OPC UA or Modbus) in place of USB serial.
 4. **Hardening**: TLS, real user accounts and identity provider, signed device commands, backups, security review.
